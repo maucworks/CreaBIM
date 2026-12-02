@@ -291,6 +291,113 @@ impl Ceiling {
     }
 }
 
+/// The height tags a ceiling plan is missing: one for each ceiling on its
+/// level in each ceiling plan, as room tags are placed in plans (MU142:
+/// "CH" heights were plain text, not tags, so they took neither the tag
+/// style nor the annotation colour, and could not be moved). `ceiling`
+/// and `view` keep it to that one ceiling or view, when given.
+pub fn ceiling_tags_missing(
+    model: &Model,
+    ceiling: Option<ElementId>,
+    view: Option<ElementId>,
+) -> Vec<crate::Element> {
+    let tagged: std::collections::HashSet<(ElementId, ElementId)> = model
+        .iter()
+        .filter_map(|e| match &e.kind {
+            ElementKind::Tag(t) => Some((t.view, t.host)),
+            _ => None,
+        })
+        .collect();
+    let mut out = vec![];
+    for v in model.iter() {
+        let ElementKind::View(vw) = &v.kind else {
+            continue;
+        };
+        let crate::ViewKind::Plan { level, .. } = vw.kind else {
+            continue;
+        };
+        if !vw.ceiling_plan || view.is_some_and(|only| only != v.id) {
+            continue;
+        }
+        for c in model.iter() {
+            let ElementKind::Ceiling(cl) = &c.kind else {
+                continue;
+            };
+            if cl.level != level
+                || ceiling.is_some_and(|only| only != c.id)
+                || tagged.contains(&(v.id, c.id))
+            {
+                continue;
+            }
+            out.push(crate::Element::new(
+                "Ceiling height tag",
+                ElementKind::Tag(crate::Tag::new(v.id, c.id, DVec2::ZERO)),
+            ));
+        }
+    }
+    out
+}
+
+/// The height tags of a new ceiling `id` on `level`, one in each of the
+/// level's ceiling plans: to go in with the ceiling, in one step.
+pub fn ceiling_tags_for(model: &Model, id: ElementId, level: ElementId) -> Vec<crate::Element> {
+    model
+        .iter()
+        .filter(|v| {
+            matches!(&v.kind, ElementKind::View(vw)
+                if vw.ceiling_plan && matches!(vw.kind, crate::ViewKind::Plan { level: l, .. } if l == level))
+        })
+        .map(|v| {
+            crate::Element::new(
+                "Ceiling height tag",
+                ElementKind::Tag(crate::Tag::new(v.id, id, DVec2::ZERO)),
+            )
+        })
+        .collect()
+}
+
+/// The height tags plan `view` of `level` needs once it looks up: one for
+/// each ceiling on the level it has none for. To go in with the view (new,
+/// or turned to look up) in one step.
+pub fn ceiling_tags_in(model: &Model, view: ElementId, level: ElementId) -> Vec<crate::Element> {
+    let tagged: std::collections::HashSet<ElementId> = model
+        .iter()
+        .filter_map(|e| match &e.kind {
+            ElementKind::Tag(t) if t.view == view => Some(t.host),
+            _ => None,
+        })
+        .collect();
+    model
+        .iter()
+        .filter(|c| {
+            matches!(&c.kind, ElementKind::Ceiling(cl) if cl.level == level)
+                && !tagged.contains(&c.id)
+        })
+        .map(|c| {
+            crate::Element::new(
+                "Ceiling height tag",
+                ElementKind::Tag(crate::Tag::new(view, c.id, DVec2::ZERO)),
+            )
+        })
+        .collect()
+}
+
+/// The step that tags every ceiling not yet tagged in its ceiling plans:
+/// for a file from before ceiling heights were tags. None when none is
+/// missing.
+pub fn tag_ceilings(model: &Model) -> Option<crate::Transaction> {
+    let tags = ceiling_tags_missing(model, None, None);
+    if tags.is_empty() {
+        return None;
+    }
+    Some(
+        tags.into_iter()
+            .fold(crate::Transaction::new("Tag ceiling heights"), |tx, t| {
+                tx.insert(t)
+            }),
+    )
+}
+
 // ------------------------------------------------------------ boundaries
 
 /// Where a room's outline comes from, edge by edge.
@@ -363,15 +470,53 @@ fn bounding_lines(model: &Model, level: ElementId) -> Vec<(DVec2, DVec2, Element
         out.push((a + n, b + n, *id));
         out.push((a - n, b - n, *id));
     }
+    let mut seps = Vec::new();
     for e in model.iter() {
         if let ElementKind::RoomSeparator(s) = &e.kind {
             if s.level == level && s.a.distance(s.b) > 1e-6 {
                 let d = (s.b - s.a).normalize();
-                out.push((s.a - d * reach.max(0.1), s.b + d * reach.max(0.1), e.id));
+                seps.push((s.a - d * reach.max(0.1), s.b + d * reach.max(0.1), e.id));
             }
         }
     }
+    // a wall's end where a separator runs into it is closed across: one
+    // drawn on the wall's centre line, to its end or across a gap to the
+    // next wall's, runs between the two faces and meets neither, and the
+    // room went round the end into the next space (owner, 2026-11-26)
+    for (id, w) in &walls {
+        let t = w.thickness / 2.0;
+        for u in [0.0, w.length()] {
+            let cap = (w.place(u, t), w.place(u, -t));
+            if seps.iter().any(|s| segments_meet(s.0, s.1, cap.0, cap.1)) {
+                out.push((cap.0, cap.1, *id));
+            }
+        }
+    }
+    out.extend(seps);
     out
+}
+
+/// Do segments `a`–`b` and `c`–`d` cross or touch?
+fn segments_meet(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> bool {
+    const EPS: f64 = 1e-9;
+    let side = |p: DVec2, q: DVec2, r: DVec2| (q - p).perp_dot(r - p);
+    let within = |p: DVec2, q: DVec2, r: DVec2| {
+        r.x >= p.x.min(q.x) - EPS
+            && r.x <= p.x.max(q.x) + EPS
+            && r.y >= p.y.min(q.y) - EPS
+            && r.y <= p.y.max(q.y) + EPS
+    };
+    let (d1, d2) = (side(c, d, a), side(c, d, b));
+    let (d3, d4) = (side(a, b, c), side(a, b, d));
+    if ((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS))
+        && ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS))
+    {
+        return true;
+    }
+    (d1.abs() <= EPS && within(c, d, a))
+        || (d2.abs() <= EPS && within(c, d, b))
+        || (d3.abs() <= EPS && within(a, b, c))
+        || (d4.abs() <= EPS && within(a, b, d))
 }
 
 /// The space the walls and room separators of `level` close off round
@@ -833,6 +978,74 @@ mod tests {
         (doc, l, ids)
     }
 
+    /// MU142: a ceiling's height is a tag in each ceiling plan of its
+    /// level, as a room's name is in each plan: one each, none in a plan
+    /// looking down, none in another level's, none twice.
+    #[test]
+    fn each_ceiling_is_tagged_once_in_each_ceiling_plan() {
+        let (mut doc, l, _) = house();
+        let other = Element::new(
+            "First",
+            ElementKind::Level(Level {
+                elevation: 3.0,
+                height: 3.0,
+            }),
+        );
+        let mut up = crate::View::plan(l);
+        up.ceiling_plan = true;
+        let up = Element::new("Ceiling plan", ElementKind::View(up));
+        let down = Element::new("Plan", ElementKind::View(crate::View::plan(l)));
+        let mut above = crate::View::plan(other.id);
+        above.ceiling_plan = true;
+        let above = Element::new("First ceiling plan", ElementKind::View(above));
+        let square = vec![
+            DVec2::ZERO,
+            DVec2::new(2.0, 0.0),
+            DVec2::new(2.0, 2.0),
+            DVec2::new(0.0, 2.0),
+        ];
+        let c1 = Element::new(
+            "Ceiling",
+            ElementKind::Ceiling(Ceiling::drawn(l, square.clone(), 2.4)),
+        );
+        let moved: Vec<DVec2> = square.iter().map(|p| *p + DVec2::new(3.0, 0.0)).collect();
+        let c2 = Element::new(
+            "Ceiling",
+            ElementKind::Ceiling(Ceiling::drawn(l, moved, 2.6)),
+        );
+        let (upv, c1id, c2id) = (up.id, c1.id, c2.id);
+        doc.commit(
+            Transaction::new("views")
+                .insert(other)
+                .insert(up)
+                .insert(down)
+                .insert(above)
+                .insert(c1)
+                .insert(c2),
+        )
+        .unwrap();
+        let tx = tag_ceilings(doc.model()).expect("two to tag");
+        doc.commit(tx).unwrap();
+        let mut tags: Vec<(ElementId, ElementId)> = doc
+            .model()
+            .iter()
+            .filter_map(|e| match &e.kind {
+                ElementKind::Tag(t) => Some((t.view, t.host)),
+                _ => None,
+            })
+            .collect();
+        tags.sort();
+        let mut want = vec![(upv, c1id), (upv, c2id)];
+        want.sort();
+        assert_eq!(tags, want);
+        // tagged once: nothing more to do
+        assert!(tag_ceilings(doc.model()).is_none());
+        // a new ceiling goes in with its tag in the one ceiling plan
+        let new = ceiling_tags_for(doc.model(), ElementId::new(), l);
+        assert_eq!(new.len(), 1);
+        assert!(matches!(&new[0].kind, ElementKind::Tag(t) if t.view == upv));
+    }
+
     #[test]
     fn a_circle_of_two_half_walls_closes_a_round_room() {
         let lv = Element::new(
@@ -939,6 +1152,60 @@ mod tests {
         doc.commit(Transaction::new("sep").insert(sep)).unwrap();
         let split = area(doc.model(), rid);
         assert!(split < whole * 0.6, "{split} of {whole}");
+    }
+
+    /// Owner 2026-11-26 (found filming tutorial 04): a separator drawn on
+    /// a wall's centre line to its end ran between the wall's two faces,
+    /// met neither, and the room spilled round the wall's end into the
+    /// next space. The same for one across a gap between two walls' ends.
+    #[test]
+    fn a_separator_ending_at_a_walls_end_on_its_centre_line_closes_the_room() {
+        let stub = |doc: &mut Document, l: ElementId, a: (f64, f64), b: (f64, f64)| {
+            let w = Element::new(
+                "Stub",
+                ElementKind::Wall(Wall::new(
+                    l,
+                    DVec2::new(a.0, a.1),
+                    DVec2::new(b.0, b.1),
+                    0.2,
+                    3.0,
+                )),
+            );
+            doc.commit(Transaction::new("stub").insert(w)).unwrap();
+        };
+        let sep = |doc: &mut Document, l: ElementId, a: (f64, f64), b: (f64, f64)| {
+            let s = Element::new(
+                "Separator",
+                ElementKind::RoomSeparator(Separator {
+                    level: l,
+                    a: DVec2::new(a.0, a.1),
+                    b: DVec2::new(b.0, b.1),
+                }),
+            );
+            doc.commit(Transaction::new("sep").insert(s)).unwrap();
+        };
+        let south = |doc: &Document, l: ElementId| {
+            enclosed(doc.model(), l, DVec2::new(1.0, 1.0))
+                .map(|s| s.area())
+                .unwrap_or(0.0)
+        };
+        // a wall in from the east, half way; the separator from the west
+        // wall along its centre line to its end
+        let (mut doc, l, _) = house();
+        stub(&mut doc, l, (6.0, 2.0), (3.0, 2.0));
+        sep(&mut doc, l, (0.0, 2.0), (3.0, 2.0));
+        // to the separator west of the stub, to its south face east of it
+        let want = 5.8 * 1.8 + 2.9 * 0.1;
+        let got = south(&doc, l);
+        assert!((got - want).abs() < 1e-6, "{got}, not {want}");
+        // a doorway between two walls' ends, closed on the centre line
+        let (mut doc, l, _) = house();
+        stub(&mut doc, l, (0.0, 2.0), (2.0, 2.0));
+        stub(&mut doc, l, (6.0, 2.0), (4.0, 2.0));
+        sep(&mut doc, l, (2.0, 2.0), (4.0, 2.0));
+        let want = 5.8 * 1.8 + 2.0 * 0.1;
+        let got = south(&doc, l);
+        assert!((got - want).abs() < 1e-6, "{got}, not {want}");
     }
 
     #[test]

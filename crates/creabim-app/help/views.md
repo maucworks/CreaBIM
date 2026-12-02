@@ -33,6 +33,15 @@ The header of the area showing a view holds its settings, and *Properties* (the 
 
 With nothing selected, *Properties* shows the same and more, such as the view's scale.
 
+## Which way a plan looks
+
+A plan is cut at its *Cut height*, then it **looks down** or **looks up**. Set it with **Looks: Down | Up** in the plan's *Properties*, or *Ceiling plan* in its view options.
+
+- **Down** is a floor plan: cut at about 1.2 m, through the doors and windows, and seen from above.
+- **Up** is a **reflected ceiling plan**: cut above the door heads (2.3 m), then seen looking up to the level above. It shows the ceilings with their grids and heights, the bulkheads, the beams, and the lights and fixtures that hang from them; furniture, floors and stairs are left out. It isn't mirrored, so it lines up with the floor plan, as if the floor were a mirror.
+
+The cut height never needs to be negative: a ceiling plan is cut above the floor and looks the other way. With *Plan ranges* on in a section, each plan's band shows its cut and an arrow: down in blue, up in orange. The starter house has both, on sheet A105.
+
 ## How plans are drawn
 
 Plans follow the usual conventions of permit drawings:
@@ -48,9 +57,10 @@ Plans follow the usual conventions of permit drawings:
 
 A plan's *Properties* has a *Graphics* group:
 
-- *Tint what lies below the cut*, its *Strength*, and *In grey, not material colours*.
-- *View depth*: how far below its floor the plan looks through holes in the floor, such as a stair well. Between the floor and the cut is *below* the cut, drawn in projection. Under the floor, down to the view depth, is *beyond*. By default the plan looks down to the level below.
-- *Line weights from the style pack*: untick it to set each pen's width in millimetres on paper (cut, projection, symbols, furniture and fixtures, hatching, hidden) for this view only. Sheets, PDF and SVG use the same weights.
+- **Drawing style**: the plan's graphic style.
+- **Below the cut** › *Tinted*: furniture, fittings and imported meshes under the cut get a light fill, with its **Strength**, and *In grey* (grey, not the materials' colours).
+- **View depth** › *To the level below*: how far below its floor the plan looks through holes in the floor, such as a stair well. Between the floor and the cut is *below* the cut, drawn in projection. Under the floor, down to the view depth, is *beyond*. By default the plan looks down to the level below.
+- **Line weights** › *From the style pack*: untick it to set each pen's width in millimetres on paper (cut, projection, symbols, furniture and fixtures, hatching, hidden) for this view only. Sheets, PDF and SVG use the same weights.
 - The pen, colour, pattern and hatch of each category are **object styles** of the project's style pack, and a view can override them: see [Graphic styles](graphic-styles).
 - *View range*: what levels a plan draws, and the roof or site plan seen from above: see [View range](view-range).
 

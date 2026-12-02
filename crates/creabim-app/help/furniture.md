@@ -2,11 +2,11 @@
 
 Furniture and fixtures are objects you place in a building rather than build: basins, WCs, baths, showers, kitchen units, sofas, chairs, tables, beds, wardrobes and desks, and the sockets, switches, lights, radiators and other [electrical, plumbing and HVAC fixtures](fixtures). Every object is an instance of an **object type**. The type holds the shape (its parts, each in a material), its category, its IFC class, whether it stands against a wall, on its own or hangs from the ceiling, and the height new ones go in at. The object itself only knows where it is, how it is turned and how far above its level it sits.
 
-To try it out, open the [starter house](starter-house), or *File › New furnished sample house*.
+To try it out, open the [starter house](starter-house), or *File › New project…* › *Samples* › *Furnished house*.
 
 ## The Catalogue window
 
-Open it with *Create › Catalogue…*, with the sofa tool on the toolbar, or with **+** on the browser's *Furniture and fixtures* group.
+Open it with *Create › Furnishing › Catalogue*, with the sofa tool on the toolbar, or with **+** on the browser's *Furniture and fixtures* group.
 
 - Pick a category along the top (Bathroom, Kitchen, Living, Dining, Bedroom, Office, Electrical, Lighting, Plumbing, Heating and ventilation, Other), or search by name.
 - **Starters** are the objects CreaBIM comes with.
@@ -37,7 +37,7 @@ Plans draw each object's plan symbol. A wall cabinet above the cut height is dra
 
 Select it. In *Properties*:
 
-- **Above its level** raises it, for example a wall cabinet or a wall-hung basin. For something hung from the ceiling it reads **Below the ceiling**. **Rotation** turns it, and **↺ 90°** adds a quarter. In a plan, the round grip with a curved arrow in front of the object turns it with the pointer, in 5° steps (`Alt` for any angle).
+- **Height** raises it above its level, for example a wall cabinet or a wall-hung basin. For something hung from the ceiling it reads **Below** (below the ceiling). **Rotation** turns it, and **↺ 90°** adds a quarter. In a plan, the round grip with a curved arrow in front of the object turns it with the pointer, in 5° steps (`Alt` for any angle).
 - The **Type** picker swaps it for another object type, so a chair can become an armchair. An object always has a type.
 - Below them are its type's **category**, how it is **placed** (*Against a wall*, *Free-standing* or *From the ceiling*), the height **new ones** go in at, its **IFC class and predefined type**, and each **part's material**. Changing these changes every object of that type.
 
@@ -47,8 +47,8 @@ Object types are listed in the [Types](types) window under *Objects*. Deleting a
 
 ## Your own objects
 
-- **From Blender, FreeCAD or glTF:** in the Catalogue window, *Import from Blender, FreeCAD or glTF…* reads a `.blend`, `.FCStd`, `.gltf` or `.glb` file as one object. Each mesh becomes a part in its own material. The object is set on the floor with the middle of its back edge at the origin, so model it facing −Y (Blender's front view). Its category, IFC class and placement are guessed from the file's and the meshes' names, such as "sink", "toilet", "sofa", "bed" or "desk". An `ifc_class` custom property in Blender, or an IFC type in FreeCAD, takes precedence. Check the guess in Properties after placing it.
-- **From the model:** select an object, some masses or any elements, type a name and click *Save selection to catalogue*. An object saves its type; anything else is saved as its 3D shape in its colours.
+- **From Blender, FreeCAD or glTF:** in the Catalogue window, *Import…* reads a `.blend`, `.FCStd`, `.gltf` or `.glb` file as one object. Each mesh becomes a part in its own material. The object is set on the floor with the middle of its back edge at the origin, so model it facing −Y (Blender's front view). Its category, IFC class and placement are guessed from the file's and the meshes' names, such as "sink", "toilet", "sofa", "bed" or "desk". An `ifc_class` custom property in Blender, or an IFC type in FreeCAD, takes precedence. Check the guess in Properties after placing it.
+- **From the model:** select an object, some masses or any elements, type a name and click *Save selection* in the Catalogue window, or **To catalogue** in an object's *Its type*. An object saves its type; anything else is saved as its 3D shape in its colours.
 
 Your catalogue is a folder of `.json` files, one per object, in `CreaBIM/catalogue` in your settings folder (`%APPDATA%` on Windows, `~/.config` elsewhere). Copy them to share objects. A project file carries the types of the objects placed in it, so it opens the same on any computer.
 

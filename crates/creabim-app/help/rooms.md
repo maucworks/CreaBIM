@@ -11,13 +11,13 @@ A **room** is a space on a level: the study, the hall, the kitchen. It has a nam
 The tool also has the slab tool's ways of drawing, picked with `1`–`4` or in the tool options:
 
 - **Fill room (3)** is the click inside walls described above. The room keeps only its point; its outline is found again from the walls every time it is drawn, so it **follows the walls**.
-- **Polygon (1)**, **Rectangle (2)** and **From sketch (4)** draw the room's outline yourself. Use these for a terrace, a loggia or a balcony, where no walls close the space off. A drawn room keeps its outline and doesn't follow the walls; *Follow the walls instead* in *Properties* turns it back into one that does.
+- **Draw by** *Polygon* (`1`), *Rectangle* (`2`) or *From sketch* (`4`) draws the room's outline yourself. Use these for a terrace, a loggia or a balcony, where no walls close the space off. A drawn room keeps its outline and doesn't follow the walls; *Follow the walls instead* in *Properties* turns it back into one that does.
 
 Clicking where a room already is selects that room instead of making a second one.
 
 ## Room separators
 
-An open-plan space has no wall between the kitchen and the dining room. Draw a **room separator** where the line between them goes: pick the **Room separator** tool and click its two ends. Rooms on either side of it are then measured apart, and each one follows the separator when you move it. Separators show as thin lines in plans and aren't printed in sections or 3D.
+An open-plan space has no wall between the kitchen and the dining room. Draw a **room separator** where the line between them goes: pick the **Room separator** tool and click its two ends. Rooms on either side of it are then measured apart, and each one follows the separator when you move it. A separator can end on a wall's end, or run along the walls' centre line across a doorway: the room closes either way. Separators show as thin lines in plans and aren't printed in sections or 3D.
 
 ## What a room measures
 
