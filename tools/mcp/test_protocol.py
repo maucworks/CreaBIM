@@ -26,7 +26,9 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
             warning_spec.write_text(json.dumps(spec_data))
             params = StdioServerParameters(
                 command=sys.executable, args=[str(SERVER)],
-                env={**os.environ, 'CREABIM_CLI': str(CLI)},
+                env={**{k: v for k, v in os.environ.items()
+                        if k not in ('CREABIM_MCP_PORT', 'CREABIM_MCP_TOKEN')},
+                     'CREABIM_CLI': str(CLI)},
             )
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as client:
@@ -36,6 +38,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(names, {
                         'inspect_project', 'list_elements', 'get_element',
                         'check_spec', 'build_project', 'get_schema',
+                        'list_views', 'export_plan', 'export_view', 'export_pdf',
                     })
                     result = await client.call_tool('get_schema', {})
                     self.assertFalse(result.isError, result)
@@ -90,6 +93,38 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                             'spec_path': str(SPEC), 'output_path': str(dangling)})
                         self.assertTrue(result.isError, result)
                         self.assertTrue(dangling.is_symlink())
+                    result = await client.call_tool('list_views', {'project_path': str(target)})
+                    self.assertFalse(result.isError, result)
+                    plans = [v for v in result.structuredContent['views'] if v['kind'] == 'plan']
+                    self.assertTrue(any('Ground' in v['name'] for v in plans), result)
+                    plan_svg = Path(temp) / 'ground-floor.svg'
+                    level = 'Ground Floor'
+                    result = await client.call_tool('export_plan', {
+                        'project_path': str(target), 'level': level,
+                        'output_path': str(plan_svg)})
+                    self.assertFalse(result.isError, result)
+                    self.assertTrue(plan_svg.is_file())
+                    self.assertGreater(plan_svg.stat().st_size, 0)
+                    result = await client.call_tool('export_plan', {
+                        'project_path': str(target), 'level': level,
+                        'output_path': str(plan_svg)})
+                    self.assertTrue(result.isError, result)
+                    view_svg = Path(temp) / 'first-view.svg'
+                    views = (await client.call_tool('list_views', {'project_path': str(target)}))
+                    view_name = views.structuredContent['views'][0]['name']
+                    result = await client.call_tool('export_view', {
+                        'project_path': str(target), 'view': view_name,
+                        'output_path': str(view_svg)})
+                    self.assertFalse(result.isError, result)
+                    self.assertTrue(view_svg.is_file())
+                    sheets_pdf = Path(temp) / 'sheets.pdf'
+                    result = await client.call_tool('export_pdf', {
+                        'project_path': str(target), 'output_path': str(sheets_pdf)})
+                    self.assertFalse(result.isError, result)
+                    self.assertTrue(sheets_pdf.is_file())
+                    result = await client.call_tool('export_pdf', {
+                        'project_path': str(target), 'output_path': str(sheets_pdf)})
+                    self.assertTrue(result.isError, result)
                     result = await client.call_tool('inspect_project', {
                         'project_path': str(Path(temp) / 'missing.creabim')})
                     self.assertTrue(result.isError, result)

@@ -61,6 +61,7 @@ a[:, 2] += 0.25",
                 .map(|p| DVec3::new(p[0], p[1], p[2]))
                 .collect(),
             faces,
+            edges: Vec::new(),
         };
         mesh.validate().expect("rebuilt mesh is valid");
         let element = Element::new(
