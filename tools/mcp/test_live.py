@@ -39,7 +39,8 @@ class LiveProtocolTest(unittest.IsolatedAsyncioTestCase):
                         await client.initialize()
                         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
                         names = {'inspect_project', 'list_elements', 'get_element',
-                                 'get_schema', 'check_spec', 'build_project'}
+                                 'get_schema', 'check_spec', 'build_project',
+                                 'list_views', 'export_plan', 'export_view', 'export_pdf'}
                         if not enabled:
                             self.assertEqual(tools.keys(), names)
                             continue

@@ -38,6 +38,10 @@ The host launches the server; it does not print a URL. For a first check, ask th
 - `get_schema()`: JSON schema for a model specification.
 - `check_spec(spec_path)`: validate a specification and return any CLI warnings.
 - `build_project(spec_path, output_path)`: build a new `.creabim` file and return any warnings. It refuses existing files and SQLite sidecars; it does not overwrite them.
+- `list_views(project_path)`: list the project's views with kind, paper scale and name.
+- `export_plan(project_path, level, output_path)`: draw a level's plan at 1:100 to a new `.svg` file. It refuses existing files.
+- `export_view(project_path, view, output_path)`: draw any named view to a new `.svg` file. It refuses existing files.
+- `export_pdf(project_path, output_path)`: export every sheet to a new `.pdf` file. It refuses existing files and fails when the model has no sheets.
 
 The saved-project tools read format-version 1 `.creabim` databases from disk in SQLite read-only mode. They do not support legacy `.creabim.json` or see unsaved changes. They depend on CreaBIM's current SQLite schema. Use a new output path that no other process is creating or opening at the same time; sidecar checks and creation are not one atomic operation. Creating a project requires hard-link support in the destination filesystem; some removable or network volumes do not support it. The host controls access to local paths: only connect trusted clients and review paths before invoking tools.
 

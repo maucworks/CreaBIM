@@ -346,5 +346,61 @@ if os.environ.get('CREABIM_MCP_PORT') and os.environ.get('CREABIM_MCP_TOKEN'):
                          document_id, expected_revision)
 
 
+@mcp.tool(annotations=READ_ONLY, structured_output=True)
+def list_views(project_path: str) -> dict[str, Any]:
+    """List the views of a saved .creabim project: plans, sections, elevations, 3D and schedules."""
+    output, _ = run_cli(
+        'views', str(Path(project_path).expanduser().absolute()))
+    views: list[dict[str, Any]] = []
+    for line in output.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) != 3 or not parts[1].startswith('1:'):
+            continue
+        try:
+            scale = float(parts[1][2:])
+        except ValueError:
+            continue
+        views.append({'kind': parts[0], 'scale': scale, 'name': parts[2]})
+    return {'views': views, 'report': output}
+
+
+def _check_new_file(output: Path, suffix: str) -> Path:
+    output = output.expanduser().absolute()
+    if output.suffix.lower() != suffix:
+        raise ValueError(f'Output must have the {suffix} extension')
+    if os.path.lexists(output):
+        raise FileExistsError(f'Output already exists: {output}')
+    if not output.parent.is_dir():
+        raise ValueError(f'Output directory does not exist: {output.parent}')
+    return output
+
+
+@mcp.tool(annotations=CREATE, structured_output=True)
+def export_plan(project_path: str, level: str, output_path: str) -> dict[str, Any]:
+    """Draw a level's plan at 1:100 to a new SVG file. Existing files are never replaced."""
+    output = _check_new_file(Path(output_path), '.svg')
+    report, warnings = run_cli(
+        'plan', str(Path(project_path).expanduser().absolute()), level, str(output))
+    return {'path': str(output), 'level': level, 'report': report, 'warnings': warnings}
+
+
+@mcp.tool(annotations=CREATE, structured_output=True)
+def export_view(project_path: str, view: str, output_path: str) -> dict[str, Any]:
+    """Draw any named view (plan, section, elevation) to a new SVG file. Existing files are never replaced."""
+    output = _check_new_file(Path(output_path), '.svg')
+    report, warnings = run_cli(
+        'view', str(Path(project_path).expanduser().absolute()), view, str(output))
+    return {'path': str(output), 'view': view, 'report': report, 'warnings': warnings}
+
+
+@mcp.tool(annotations=CREATE, structured_output=True)
+def export_pdf(project_path: str, output_path: str) -> dict[str, Any]:
+    """Export every sheet to a new PDF file. Existing files are never replaced. Fails when the model has no sheets."""
+    output = _check_new_file(Path(output_path), '.pdf')
+    report, warnings = run_cli(
+        'pdf', str(Path(project_path).expanduser().absolute()), str(output))
+    return {'path': str(output), 'report': report, 'warnings': warnings}
+
+
 if __name__ == '__main__':
     mcp.run(transport='stdio')
