@@ -4,14 +4,16 @@ A **level** is a floor of the building at a height, such as *Ground Floor* at ±
 
 ## The Levels window
 
-Open it with *View › Levels…* (also in *File* and *Create*), the **⋯** on the browser's *Levels* group, *Levels…* in a level's *Properties*, or by picking the Level tool anywhere but a section.
+Open it with *View › Levels…* (also in *File*), the **⋯** on the browser's *Levels* group, *Levels…* in a level's *Properties*, or by picking the Level tool anywhere but a section.
 
-- Levels are listed highest first, with their name, elevation, storey height, the gap to the next level (with **Fit** when they differ) and how many elements sit on each.
-- **Add level above the top** adds one a storey up. **Add at** adds one at an elevation you type. With *Make a floor plan for each new level* ticked, each comes with its floor plan.
-- Rename a level, change its elevation or height, duplicate it, open or make its plan.
-- **Delete** asks what happens to what is on it: move those elements to another level (they stay where they are in space) or delete them too.
+![The Levels window on the starter house, Ground Floor picked, numbered 1 to 6](img/levels.jpg)
 
-![The Levels window](img/levels.jpg)
+1. **The levels**, down the left, highest first, with their elevation. Click one to pick it.
+2. **Its name**: type to rename it.
+3. **Settings** for the picked level: its **Elevation**, its **Height**, and **To next**, the gap up to the level above, with **Fit** when the two differ.
+4. How many elements are on it, and **Open its plan** (or **Make a floor plan** when it has none).
+5. **Add a level**: type an elevation in **At** and click **Add**. With *Make a floor plan for each new level* ticked, each comes with its floor plan.
+6. **+ New** adds one a storey above the highest, as tall as it. **Duplicate** copies the picked level one storey up: *The level only*, or *With everything on it*. The bin deletes it, and asks what happens to what is on it: *Move them to another level, keeping them where they are*, or *Delete them with the level*.
 
 Plans named after a level follow when you rename it ("Level 2 plan" becomes "Roof plan").
 

@@ -9,8 +9,8 @@
 use super::gridvis::VisTarget;
 use super::planview::{SitePick, SitePickHit};
 use super::*;
-use creabim_core::{Cardinal, LayerStyle, ProjectInfo, SiteGeometry};
 use creabim_core::styles::{LinePattern, Rgb};
+use creabim_core::{Cardinal, LayerStyle, ProjectInfo, SiteGeometry};
 
 /// One linked file's layers, for the editor: the file element and
 /// its layers in load order.
@@ -100,8 +100,7 @@ impl CreaBimApp {
             .as_ref()
             .map(|s| stem(&s.file).to_string())
             .unwrap_or_default();
-        let tx =
-            creabim_core::Transaction::new(format!("site style {file}")).replace(e, after);
+        let tx = creabim_core::Transaction::new(format!("site style {file}")).replace(e, after);
         let r = self.doc.commit(tx);
         crate::app::diag(&format!("style: commit {layer:?} ok={}", r.is_ok()));
         self.report(r, "Layer style set: it draws so in every view.".to_string());
@@ -151,7 +150,9 @@ impl CreaBimApp {
                     .bounds
                     .map(|(x0, y0, x1, y1)| ((x0 + x1) / 2.0, (y0 + y1) / 2.0))
                     .unwrap_or((0.0, 0.0));
-                crate::app::diag(&format!("placing project at extent middle ({cx:.2}, {cy:.2})"));
+                crate::app::diag(&format!(
+                    "placing project at extent middle ({cx:.2}, {cy:.2})"
+                ));
                 let placed = ProjectInfo {
                     srid: Some(geo.crs.clone()),
                     easting: Some(cx),
@@ -170,7 +171,10 @@ impl CreaBimApp {
                 };
             }
             Some(p) if p.srid != geo.crs => {
-                crate::app::diag(&format!("CRS mismatch: file {} vs project {}", geo.crs, p.srid));
+                crate::app::diag(&format!(
+                    "CRS mismatch: file {} vs project {}",
+                    geo.crs, p.srid
+                ));
                 self.status = format!(
                     "Site link failed: {} is in {}, the project is placed in {}. Reprojecting on load is out.",
                     stem(&path),
@@ -195,11 +199,7 @@ impl CreaBimApp {
             return;
         };
         crate::app::diag(&format!("pick hit: {hit:?}"));
-        let info = self
-            .doc
-            .model()
-            .project_info()
-            .map(|(_, p)| p.clone());
+        let info = self.doc.model().project_info().map(|(_, p)| p.clone());
         let Some(info) = info else {
             self.status = "The project has no location: link a GeoPackage first.".into();
             return;
@@ -225,8 +225,7 @@ impl CreaBimApp {
             }
             SitePickHit::Line(cardinal, a, b) => {
                 let d = b - a;
-                let world =
-                    placement.world_of(d) - placement.world_of(DVec2::ZERO);
+                let world = placement.world_of(d) - placement.world_of(DVec2::ZERO);
                 let Some(rot) = placement.rotation_towards(world, cardinal) else {
                     self.status = "Site pick failed: the picked line has no direction.".into();
                     return;
@@ -375,7 +374,11 @@ impl CreaBimApp {
     fn reload_site_package(&mut self, file: &str) {
         let file = file.to_string();
         crate::app::diag(&format!("reload {file}"));
-        let placement = self.doc.model().project_info().and_then(|(_, p)| p.placement());
+        let placement = self
+            .doc
+            .model()
+            .project_info()
+            .and_then(|(_, p)| p.placement());
         let Some(g) = placement else {
             crate::app::diag("reload needs a placed project");
             self.status = "Site reload needs a placed project (project place first).".into();
@@ -401,10 +404,7 @@ impl CreaBimApp {
                     report.removed
                 );
                 if !report.skipped_layers.is_empty() {
-                    said += &format!(
-                        " Skipped: {}.",
-                        report.skipped_layers.join("; ")
-                    );
+                    said += &format!(" Skipped: {}.", report.skipped_layers.join("; "));
                 }
                 for n in &report.notes {
                     said += &format!(" {n}");
@@ -445,7 +445,12 @@ impl CreaBimApp {
         );
         // The project's location: what every linked file and the
         // model share — one origin, one north.
-        match self.doc.model().project_info().and_then(|(_, p)| p.placement()) {
+        match self
+            .doc
+            .model()
+            .project_info()
+            .and_then(|(_, p)| p.placement())
+        {
             Some(g) => {
                 ui.separator();
                 ui.heading("Location");
@@ -511,9 +516,7 @@ impl CreaBimApp {
             self.plan.align_ref = None;
             self.plan.calibrate = None;
             self.status = match p {
-                SitePick::Zero => {
-                    "Set zero: click a point of the geography on the plan.".into()
-                }
+                SitePick::Zero => "Set zero: click a point of the geography on the plan.".into(),
                 SitePick::Line(c) => format!(
                     "Point the line: click a line of the geography, it is to run {}.",
                     c.label().to_lowercase()
@@ -552,27 +555,24 @@ impl CreaBimApp {
         pkg: &mut SitePackage,
         edits: &mut SiteEdits,
     ) {
-            ui.separator();
-            let focused = self.site.focus.as_deref() == Some(pkg.file.as_str());
-            ui.horizontal(|ui| {
-                if focused {
-                    ui.heading(
-                        egui::RichText::new(stem(&pkg.file))
-                            .color(crate::theme::interaction()),
-                    );
-                } else {
-                    ui.heading(stem(&pkg.file));
-                }
-                ui.label(
-                    egui::RichText::new(format!(
-                        "{} layers, {} features",
-                        pkg.layers.len(),
-                        pkg.layers.iter().map(|l| l.features).sum::<usize>()
-                    ))
-                    .weak(),
-                );
-            });
-            ui.horizontal(|ui| {
+        ui.separator();
+        let focused = self.site.focus.as_deref() == Some(pkg.file.as_str());
+        ui.horizontal(|ui| {
+            if focused {
+                ui.heading(egui::RichText::new(stem(&pkg.file)).color(crate::theme::interaction()));
+            } else {
+                ui.heading(stem(&pkg.file));
+            }
+            ui.label(
+                egui::RichText::new(format!(
+                    "{} layers, {} features",
+                    pkg.layers.len(),
+                    pkg.layers.iter().map(|l| l.features).sum::<usize>()
+                ))
+                .weak(),
+            );
+        });
+        ui.horizontal(|ui| {
                 let target = self.site_target();
                 let hidden = target.is_some_and(|t| {
                     self.view_hidden(t).is_some_and(|h| {
@@ -603,104 +603,106 @@ impl CreaBimApp {
                     edits.unlink = Some(pkg.file.clone());
                 }
             });
-            crate::props::flow(ui, |ui| {
-                ui.label("Move m:");
-                ui.add(
-                    egui::DragValue::new(&mut self.site.shift[0])
-                        .speed(1.0)
-                        .prefix("dx "),
-                );
-                ui.add(
-                    egui::DragValue::new(&mut self.site.shift[1])
-                        .speed(1.0)
-                        .prefix("dy "),
-                );
-                if ui.small_button("Move package").clicked() {
-                    edits.shift = Some((
-                        pkg.file.clone(),
-                        self.site.shift[0],
-                        self.site.shift[1],
-                    ));
+        crate::props::flow(ui, |ui| {
+            ui.label("Move m:");
+            ui.add(
+                egui::DragValue::new(&mut self.site.shift[0])
+                    .speed(1.0)
+                    .prefix("dx "),
+            );
+            ui.add(
+                egui::DragValue::new(&mut self.site.shift[1])
+                    .speed(1.0)
+                    .prefix("dy "),
+            );
+            if ui.small_button("Move package").clicked() {
+                edits.shift = Some((pkg.file.clone(), self.site.shift[0], self.site.shift[1]));
+            }
+            ui.add(
+                egui::DragValue::new(&mut self.site.turn)
+                    .speed(0.5)
+                    .suffix("°"),
+            );
+            if ui.small_button("Rotate").clicked() {
+                edits.turn = Some((pkg.file.clone(), self.site.turn));
+            }
+        });
+        for l in &mut pkg.layers {
+            ui.horizontal(|ui| {
+                if ui
+                    .checkbox(&mut l.style.visible, "")
+                    .on_hover_text("Show the layer in every view (the project's own visibility)")
+                    .changed()
+                {
+                    edits
+                        .style_edits
+                        .push((pkg.id, l.name.clone(), l.style.clone()));
                 }
-                ui.add(
-                    egui::DragValue::new(&mut self.site.turn)
-                        .speed(0.5)
-                        .suffix("°"),
-                );
-                if ui.small_button("Rotate").clicked() {
-                    edits.turn = Some((pkg.file.clone(), self.site.turn));
+                ui.label(format!(
+                    "{} · {} · {} · {:.0} m²",
+                    l.name, l.category, l.features, l.area
+                ));
+            });
+            let layer_name = l.name.clone();
+            crate::props::flow(ui, |ui| {
+                ui.label("Fill");
+                let mut fill = srgb(l.style.fill);
+                if ui
+                    .color_edit_button_srgb(&mut fill)
+                    .on_hover_text("The colour under the category's hatch")
+                    .changed()
+                {
+                    l.style.fill = rgb(fill);
+                    edits
+                        .style_edits
+                        .push((pkg.id, layer_name.clone(), l.style.clone()));
+                }
+                ui.label("Line");
+                let mut line = srgb(l.style.line);
+                if ui
+                    .color_edit_button_srgb(&mut line)
+                    .on_hover_text("The outlines' and polylines' colour")
+                    .changed()
+                {
+                    l.style.line = rgb(line);
+                    edits
+                        .style_edits
+                        .push((pkg.id, layer_name.clone(), l.style.clone()));
+                }
+                ui.label("Line type");
+                let mut pattern = l.style.pattern.clone();
+                egui::ComboBox::from_id_salt(("site.line", (pkg.id, l.name.clone())))
+                    .icon(crate::props::combo_icon)
+                    .selected_text(
+                        pattern
+                            .as_ref()
+                            .map_or("Pen".to_string(), |p| p.label().to_string()),
+                    )
+                    .width(80.0)
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(pattern.is_none(), "Pen").clicked() {
+                            pattern = None;
+                        }
+                        for p in LinePattern::NAMED {
+                            if matches!(p, LinePattern::Custom(_)) {
+                                continue;
+                            }
+                            if ui
+                                .selectable_label(pattern.as_ref() == Some(&p), p.label())
+                                .clicked()
+                            {
+                                pattern = Some(p);
+                            }
+                        }
+                    });
+                if pattern != l.style.pattern {
+                    l.style.pattern = pattern;
+                    edits
+                        .style_edits
+                        .push((pkg.id, layer_name.clone(), l.style.clone()));
                 }
             });
-            for l in &mut pkg.layers {
-                ui.horizontal(|ui| {
-                    if ui
-                        .checkbox(&mut l.style.visible, "")
-                        .on_hover_text("Show the layer in every view (the project's own visibility)")
-                        .changed()
-                    {
-                        edits.style_edits.push((pkg.id, l.name.clone(), l.style.clone()));
-                    }
-                    ui.label(format!(
-                        "{} · {} · {} · {:.0} m²",
-                        l.name, l.category, l.features, l.area
-                    ));
-                });
-                let layer_name = l.name.clone();
-                crate::props::flow(ui, |ui| {
-                    ui.label("Fill");
-                    let mut fill = srgb(l.style.fill);
-                    if ui
-                        .color_edit_button_srgb(&mut fill)
-                        .on_hover_text("The colour under the category's hatch")
-                        .changed()
-                    {
-                        l.style.fill = rgb(fill);
-                        edits.style_edits.push((pkg.id, layer_name.clone(), l.style.clone()));
-                    }
-                    ui.label("Line");
-                    let mut line = srgb(l.style.line);
-                    if ui
-                        .color_edit_button_srgb(&mut line)
-                        .on_hover_text("The outlines' and polylines' colour")
-                        .changed()
-                    {
-                        l.style.line = rgb(line);
-                        edits.style_edits.push((pkg.id, layer_name.clone(), l.style.clone()));
-                    }
-                    ui.label("Line type");
-                    let mut pattern = l.style.pattern.clone();
-                    egui::ComboBox::from_id_salt(("site.line", (pkg.id, l.name.clone())))
-                        .selected_text(
-                            pattern
-                                .as_ref()
-                                .map_or("Pen".to_string(), |p| p.label().to_string()),
-                        )
-                        .width(80.0)
-                        .show_ui(ui, |ui| {
-                            if ui.selectable_label(pattern.is_none(), "Pen").clicked() {
-                                pattern = None;
-                            }
-                            for p in LinePattern::NAMED {
-                                if matches!(p, LinePattern::Custom(_)) {
-                                    continue;
-                                }
-                                if ui
-                                    .selectable_label(
-                                        pattern.as_ref() == Some(&p),
-                                        p.label(),
-                                    )
-                                    .clicked()
-                                {
-                                    pattern = Some(p);
-                                }
-                            }
-                        });
-                    if pattern != l.style.pattern {
-                        l.style.pattern = pattern;
-                        edits.style_edits.push((pkg.id, layer_name.clone(), l.style.clone()));
-                    }
-                });
-            }
+        }
     }
 
     /// The selected linked file's editor, drawn inside Properties so
@@ -838,9 +840,7 @@ mod tests {
             }
         )));
         // and hiding the layer draws nothing
-        let mut style = site_packages(app.doc.model())[0].layers[0]
-            .style
-            .clone();
+        let mut style = site_packages(app.doc.model())[0].layers[0].style.clone();
         style.visible = false;
         app.apply_layer_style(id, &name, style);
         let plan = plan_view(app.doc.model(), lid, 1.2);
@@ -861,10 +861,7 @@ mod tests {
         let (mut app, lid) = file_app();
         // a plan view over the level, as the app creates them
         let mut doc = std::mem::take(&mut app.doc);
-        let view = Element::new(
-            "L0 plan",
-            ElementKind::View(creabim_core::View::plan(lid)),
-        );
+        let view = Element::new("L0 plan", ElementKind::View(creabim_core::View::plan(lid)));
         let vid = view.id;
         doc.commit(creabim_core::Transaction::new("views").insert(view))
             .unwrap();
@@ -875,8 +872,7 @@ mod tests {
         let mut style = pkg.layers[0].style.clone();
         style.fill = Some(Rgb([0.2, 0.4, 0.6]));
         app.apply_layer_style(id, &name, style);
-        let d = view_drawing_with(app.doc.model(), vid, false)
-            .expect("plan drawing builds");
+        let d = view_drawing_with(app.doc.model(), vid, false).expect("plan drawing builds");
         let fills: Vec<_> = d
             .items
             .iter()
@@ -886,9 +882,10 @@ mod tests {
             })
             .collect();
         assert!(
-            fills.iter().any(|f| f.is_some_and(|c| (c[0] - 0.2).abs() < 1e-6)),
+            fills
+                .iter()
+                .any(|f| f.is_some_and(|c| (c[0] - 0.2).abs() < 1e-6)),
             "no fill colour in the built drawing, got {fills:?}"
         );
     }
 }
-

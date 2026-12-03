@@ -1,6 +1,6 @@
 # CreaBIM MCP server
 
-A local MCP server for saved CreaBIM projects and model specifications. It runs over stdio, using the official Python MCP SDK and the existing CreaBIM CLI. No network service or account is needed after setup.
+A local MCP server for saved CreaBIM projects and model specifications. It runs over stdio, using the official Python MCP SDK and the existing CreaBIM CLI. An optional experimental bridge can inspect the open document and create a wall. No account is needed after setup.
 
 ## Setup
 
@@ -39,7 +39,49 @@ The host launches the server; it does not print a URL. For a first check, ask th
 - `check_spec(spec_path)`: validate a specification and return any CLI warnings.
 - `build_project(spec_path, output_path)`: build a new `.creabim` file and return any warnings. It refuses existing files and SQLite sidecars; it does not overwrite them.
 
-The server reads format-version 1 `.creabim` databases from disk in SQLite read-only mode. It does not support legacy `.creabim.json` for inspection or control the open CreaBIM window, and it cannot see changes that have not been saved. It depends on CreaBIM's current SQLite schema. Use a new output path that no other process is creating or opening at the same time; sidecar checks and creation are not one atomic operation. Creating a project requires hard-link support in the destination filesystem; some removable or network volumes do not support it. The host controls access to local paths: only connect trusted clients and review paths before invoking tools.
+The saved-project tools read format-version 1 `.creabim` databases from disk in SQLite read-only mode. They do not support legacy `.creabim.json` or see unsaved changes. They depend on CreaBIM's current SQLite schema. Use a new output path that no other process is creating or opening at the same time; sidecar checks and creation are not one atomic operation. Creating a project requires hard-link support in the destination filesystem; some removable or network volumes do not support it. The host controls access to local paths: only connect trusted clients and review paths before invoking tools.
+
+## Experimental live wall
+
+This is a separate, opt-in connection to the running application. Standard builds and the six saved-project tools need no flags or network listener. On macOS or Linux, from the repository root, choose an available local port and launch an app built with `live-mcp`:
+
+```sh
+export CREABIM_MCP_PORT=62454
+export CREABIM_MCP_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+cargo run --locked -p creabim-app --features live-mcp &
+```
+
+Start your MCP host from the same shell so its server inherits both environment variables, and use the configuration above. Keep the token private; do not add it to committed configuration. Both variables must be set when the MCP server starts to expose the live tools. The bridge accepts connections only on `127.0.0.1`; use it only with trusted local clients. Close the app and host to end the session.
+
+- `live_inspect()`: get the open document ID, revision, project path, levels and wall types. Use these IDs and the current revision for the next edit.
+- `live_create_level`: create a level and its plan with a name, elevation and height.
+- `live_create_column`: add a rectangular column to a level, with an XY position, width, depth and height.
+- `live_create_beam`: add a rectangular beam to a level, with XY endpoints, width and depth. The optional top offset is measured below the top of its level.
+- `live_create_wall(document_id, expected_revision, level_id, start, end, wall_type_id, thickness, location)`: create a straight wall in the open document. Positions and thickness are in metres. Choose a wall type to use its defaults, or omit it and optionally specify thickness and location; a type cannot be combined with those overrides. Untyped walls default to 0.20 m thickness and Centre location, with the height of the level.
+
+For an untyped wall, use `Centre`, `ExteriorFace`, `InteriorFace`, `CoreCentre`, `CoreExterior` or `CoreInterior` as the location. The two input points lie along that line.
+
+### Element queries and edits
+
+- `live_inspect(offset, limit, kind)` also returns a page of elements. All filters are optional. Use `kind` to match an element type, `offset` to start at a different position and `limit` to retrieve up to 200 entries. The default page contains up to 50 results.
+- `live_get_element(document_id, element_id)` reads one element in the open document.
+- `live_move_element(document_id, expected_revision, element_id, delta)` applies an XYZ displacement in metres to a wall, slab, column or beam.
+- `live_delete_element(document_id, expected_revision, element_id)` deletes a wall, opening, column or beam that has no dependent elements.
+- `live_undo(document_id, expected_revision)` undoes the most recent edit, including edits made in the app.
+
+Use IDs from `live_inspect` and the latest revision for each edit. Live edits use the document's undo history. Save in CreaBIM to write edits to disk.
+
+The wall uses the application's native editing and undo history. Save in CreaBIM before opening or creating another project. If the document changes, inspect again before editing. A stale revision is rejected. If a connection fails after sending a command, check the model in the app before retrying because the edit may already have completed.
+
+### Doors, windows, slabs, stairs and railings
+
+- `live_create_door` and `live_create_window` take a host `wall_id`. Choose a door or window type from `live_inspect` and pass the center measured from the wall start. For explicit dimensions, pass `name`, `offset` to the near edge from the wall start, `width`, `height` and `sill`.
+- `live_update_door` and `live_update_window` edit material, frame and orientation settings. Windows also support editing the pane grid.
+- `live_create_slab` takes a level and an XY boundary, with optional name and thickness. `live_update_slab` sets thickness or top offset.
+- `live_create_stair` takes a level, starting point and direction point. `live_update_stair` sets a straight stair's width.
+- `live_create_railing` takes a level and an XY path. `live_update_railing` sets the height.
+
+Each command uses the active modeling pane's phase and expects the current document ID and revision. Coordinates and sizes are in metres.
 
 ## Test
 

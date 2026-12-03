@@ -2,7 +2,7 @@
 
 This is the one place to look for what CreaBIM doesn't do yet, or does wrong. It gathers the "Known gaps" sections of every milestone README in [docs/evolution](evolution), the review of the starter house on 2026-10-28, and gaps found while working. Each milestone README keeps its own list as it was written, and points here.
 
-Last checked against `main` on 2026-11-04, after the open JSON import (#44) and graphic styles and view ranges (#45).
+Last refreshed for **1.2.0** on 2026-11-26. Gaps that 1.1 and 1.2 closed were moved to [Recently fixed](#recently-fixed), each checked in the 1.2 code or guide, and [Still in development](#still-in-development) was added. Other gaps were carried over without a new check. The last full sweep was on 2026-11-04, after the open JSON import (#44) and graphic styles and view ranges (#45).
 
 **How to read it**
 
@@ -12,29 +12,40 @@ Last checked against `main` on 2026-11-04, after the open JSON import (#44) and 
 - Within each theme, the gaps that hurt users most come first.
 - When you close a gap, move it to [Recently fixed](#recently-fixed) with the branch that fixed it. When you find one, add it here and in your milestone README.
 
+## Still in development
+
+**Modelling free shapes is still in development.** In 1.2 you can already model with masses:
+- [Pull](../crates/creabim-app/help/move.md#pull-p) (`P`);
+- lines and outlines drawn on a face;
+- Inset and Outset;
+- a mass's Edit mode;
+- modifiers and booleans.
+
+They work, and you can use them for design studies. But they will change as this work goes on: tools may be renamed, merged or work differently in a later release, and some of the gaps under [Editing and manipulation](#editing-and-manipulation) belong to this work. Walls, slabs, roofs, stairs, doors, windows and the other building tools are not part of it.
+
 ## Summary
 
 | Theme | S | M | L | Open |
 | --- | ---: | ---: | ---: | ---: |
-| [Plans, sections and drawing quality](#plans-sections-and-drawing-quality) | 14 | 7 | 0 | 21 |
+| [Plans, sections and drawing quality](#plans-sections-and-drawing-quality) | 14 | 6 | 0 | 20 |
 | [Rooms and ceilings](#rooms-and-ceilings) | 3 | 2 | 0 | 5 |
 | [Walls, joins and details](#walls-joins-and-details) | 9 | 5 | 0 | 14 |
 | [Openings](#openings-doors-windows-curtain-walls) | 3 | 2 | 0 | 5 |
-| [Roofs, stairs, structure](#roofs-stairs-structure) | 7 | 3 | 2 | 12 |
-| [Furniture, fixtures, parts and site](#furniture-fixtures-parts-and-site) | 11 | 1 | 1 | 13 |
-| [Annotation and marks](#annotation-and-marks) | 15 | 4 | 0 | 19 |
+| [Roofs, stairs, structure](#roofs-stairs-structure) | 10 | 11 | 1 | 22 |
+| [Furniture, fixtures, parts and site](#furniture-fixtures-parts-and-site) | 16 | 3 | 2 | 21 |
+| [Annotation and marks](#annotation-and-marks) | 15 | 5 | 0 | 20 |
 | [Sheets and schedules](#sheets-and-schedules) | 8 | 3 | 0 | 11 |
 | [Editing and manipulation](#editing-and-manipulation) | 22 | 7 | 0 | 29 |
 | [3D view](#3d-view) | 10 | 4 | 0 | 14 |
 | [IFC import and export](#ifc-import-and-export) | 6 | 6 | 2 | 14 |
 | [JSON model format](#json-model-format) | 3 | 5 | 0 | 8 |
 | [DXF, SVG and other exchange](#dxf-svg-and-other-exchange) | 3 | 2 | 1 | 6 |
-| [Interface and help](#interface-and-help) | 13 | 4 | 1 | 18 |
+| [Interface and help](#interface-and-help) | 13 | 3 | 1 | 17 |
 | [Performance](#performance) | 0 | 2 | 0 | 2 |
-| **Total** | **127** | **57** | **7** | **191** |
-| [Brief 02](#brief-02-2026-11-04) (counted on its own; M–L as M, S–M as S; with addendum A3) | 7 | 9 | 4 | 20 |
+| **Total** | **135** | **66** | **7** | **208** |
+| [Brief 02](#brief-02-2026-11-04) (counted on its own; M–L as M, S–M as S; with addendum A3) | 9 | 7 | 1 | 17 |
 
-The sweep of 2026-11-04 fixed 8 gaps and found about 25 others already fixed since they were reported; see [Recently fixed](#recently-fixed).
+The counts were taken again from the tables on 2026-11-26: gaps added while 1.2 was built (stairs, trees, site) had not been counted. The sweep of 2026-11-04 fixed 8 gaps and found about 25 others already fixed since they were reported; see [Recently fixed](#recently-fixed).
 
 ---
 
@@ -56,13 +67,11 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | 3.6 | Edge palette done (offset edge, offset all, insert point, in 3D and plan). Still to do: icons for the palette (owner's OK); walls have no outline edges there. | 4 | S | B01-7 |
 | 3.7 | Layer editing is in (Phase 4 item 1). Left over: a layer run on by hand into the wall it meets overlaps that wall's layers in plan (Check layer joins lists it); a grip drag's preview leaves out the joins around it; thin layers' grips crowd together in plan at small scales; corner presets don't cover tees or three-way joints; a slab's arc edge keeps its bulge ratio when its layer moves; adding or removing an outline corner shifts the layer edits on the edges after it; the open JSON format doesn't carry layer ends, layer edges or corner presets yet (the project file does); an IFC read back takes a wall's layers from its layer set, so its parts, and the edits they show, are not read; Check layer joins covers wall ends only, not slab and roof edges. | 4 | S | MU08-01 |
 | 5.2 | Take-off leaves out stairs, railings, parts, masses, doors, windows and objects; a wall's area isn't trimmed at joins; one rate per material, no currency. | 4 | M | B01 |
-| 5.3 | No image or PDF references with calibration. | 4 | L | B01 |
-| 5.4 | No profile library for beams and columns as sweep presets. | 4 | L | B01 |
-| 5.5 | No curved walls. | 4 | L | B01 |
-| 5.6 | Stairs: no "Cut a well for this stair", headroom check, short-landing or re-flow warnings. Roofs: no overhang per edge, no offer to attach the walls under a new roof. No Check model panel (openings across joins, beams or footings in slabs, missing wells). | 4 | M | RR |
+| 5.3 | No PDF references. (An image can be traced and calibrated: *Calibrate…*.) | 4 | L | B01 |
+| 5.6 | Stairs: no short-landing or re-flow warnings. Roofs: no overhang per edge, no offer to attach the walls under a new roof. No Check model panel (openings across joins, beams or footings in slabs, missing wells). | 4 | M | RR |
 | A3-1 | A selected footing has no x-ray outline in 3D, and plans have no "Footings in this plan: Hidden / Dashed / Shown" choice. (Footings show while the tool is on, and a selected one always shows.) | 2 | S | MU13_01, MU13_05 |
 | A3-2 | Railing on a stair, Tag and Attach top don't yet let their host win over snaps before the first click. (Footing, Door, Window and Opening do.) | 2 | S | MU13_02 |
-| 6 | Release basics: Windows installer and portable zip, a file-format version in `.creabim`, README limits, issue templates, the Terrace House sample, CONTRIBUTING. | R | M | RR |
+| 6 | Release basics left: a file-format version in `.creabim`, and the Terrace House sample. | R | M | RR |
 
 ---
 
@@ -79,7 +88,7 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | Dimension text is not moved off other lines; labels keep clear of it instead. | M | drawing-quality, annotation | |
 | In a crowded room, a tag can move a fair way from its door or window (its leader still points back). | S | drawing-quality | |
 | The below-cut tint of furniture is the convex outline of each part, so an L-shaped worktop made as one part is tinted as its hull. | S | drawing-quality | |
-| Grid lines in plans and sections use the plain grid pen, not their group's colour, and have a bubble at one end only (`Grid` has no bubble settings). | S | grids-visibility | ✓ |
+| Grid lines in plans and sections use the plain grid pen, not their grid system's colour. | S | grids-visibility | |
 | A wall whose attached top drops below the cut along part of its length is still drawn cut along all of it. (A wall wholly under the cut is drawn in projection since the sweep.) | S | sweep | ✓ |
 | Parts that lie wholly above the plan cut, such as a screen wall's coping, are not drawn in plan. There is no overhead line style for them. | S | parts-site | |
 | Elevations draw each wall's own outline at corners. Joins clean up plans and sections only. | M | details-joins | |
@@ -90,7 +99,6 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | In sections, a hidden element's coloured fill is the convex hull of its shape, so it is rough for L-shaped or hollow elements. | S | picking-xray | |
 | A selected shaft is highlighted only on its base level's plan. | S | types-curtainwalls | |
 | Fine patterns (block paving) fill solid when zoomed far out; their lines don't thin out with the scale. | S | parts-site | |
-| Plants in section are drawn with the facets of their 3D form, not a soft outline. | M | parts-site | |
 
 ## Rooms and ceilings
 
@@ -136,15 +144,25 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | Gap | Size | Found in | Checked |
 | --- | --- | --- | --- |
 | Gable and hip roofs need a convex outline. On an L shape they fall back to flat, and valleys aren't computed. | L | building-elements | ✓ |
-| Stairs are straight or L-shaped only: no U-shaped stairs, winders or spirals. | L | building-elements | |
-| A stair doesn't cut the slab above by itself. A Shaft does, as in the starter house, but it isn't tied to the stair. | M | building-elements | ✓ |
-| Railings are rails and posts only: no balusters, glass panels or handrail profiles. | M | building-elements | |
+| Winders fan from the inside corner: they aren't balanced into the flights either side, so their narrow ends come to a point. Their going and narrow end are now checked, and fail rule sets that ask for a narrow end, such as the UK's. | M | stairs-part3a | |
+| Curved and spiral stairs: a bend is set in degrees in Properties or by *Make arc*, with no grip to drag it. A spiral's going is checked in from its inside edge where the rule set has spiral limits; a curved flight's narrow side isn't checked. | M | stairs-part3b | |
+| A stair's pieces (Shift+Tab in Edit mode) can only change a flight's treads and a landing's depth: not one flight's width, material or soffit. A landing can't become winders yet (stairs part 3). | M | stairs-part2 | |
+| A stair is built one way all through (*Built as*), with fixed sizes: stringers 50 × 280 mm, spine 200 × 250 mm, post Ø 200 mm, tread boards 40 mm. Stringers and a spine stop at landings and winders, whose treads are then loose boards on nothing, and an open stair's landing is a 100 mm plate. The stair is one IfcStair body: no IfcMember stringers, and its finishes aren't IfcCovering elements. The top flight still meets the floor slab above as two separate solids. | M | stairs-part4a | |
+| Stair finishes: landings and winders take the tread finish (no build-up of their own), and the floors either end are assumed finished as thick as the treads. A nosing is square: no rounded or bullnose profile, and nothing checks it against the code's limits. The structure's take-off is an estimate from the layout, not the mesh. | M | stairs-part4b | |
+| A guard's height is one value along its whole path: it can't rise only on landings or at the top. Newels show in 3D and sections, not in plan. Glass panels have no clamps or base shoe, and nothing checks a glass guard's strength. The grip check uses NBC 9.8.7.5's sizes only. Rails, balusters and newels are one mesh: no IfcMember or IfcRailing parts. | M | stairs-part5 | |
+| Stair rule sets advise only: the riser and going still come from *Max riser* and *Tread*, with no fit to the rules. The presets' values are from notes, not checked against each code's text: Ontario is OBC 2024 for a dwelling (NBC's national values differ a little), with no public-stair presets. A winder's going is measured at one distance in from the inside edge, whatever the code measures it on. Grip uses NBC 9.8.7.5's sizes for every rule set. Own rule sets can't be renamed, deleted or shared between projects. | M | stairs-part6a | |
+| Stair headroom counts only slabs, beams and roofs above, not another stair, a mass or a duct. A tied stair well is redrawn when its stair changes, so a hand edit to its outline is lost, and its outline can't be squared off on a curved or spiral stair. The floor a well cuts is found from the slab over the stair's top. The red headroom box shows only in 3D, not in plans, sections or sheets, and not yet in a saved 3D view. Headroom is measured on every redraw, which may slow large models. | M | stairs-part6b | |
+| A stair's walk-line section draws its steps as one cut in the stair's material: no finish layers, nosings or railings, stringers and spines as two lines, no spiral post. The edge of a well can't be dragged in it. The floor drawn over the stair is the one over the walk line, though headroom is checked across the width. | M | stairs-part7a | |
+| Stair drawings: riser numbers are upright, not turned with the flight, and can't be switched off. A stair sheet's plans and 3D cut-out follow the stair, but its layout doesn't: a stair that grows can push its views into each other. The stair schedule lists every stair and ignores grouping by type. | S | stairs-part7b | |
+| Ramps: a long straight ramp gets no landing partway along (Rise of a flight fails instead). A spiral ramp is laid out as a spiral stair and isn't checked against a curved-ramp rule. Ramp rule values are from notes, not checked against each code. No kerbs, edge protection or tactile strips. IFC import doesn't read IfcRamp. | M | stairs-part8a | |
+| Split stairs: the shared flight is always twice an arm's width and the arms exact mirror images; curved lines can't split; two walk-line arrows run up the shared flight; checks and headroom follow the drawn arm only. | S | stairs-part8c | |
+| Stacked stairs: copies keep only their level apart (no mirrored or shifted storey without releasing it), every storey takes the foot's rise rule, the schedule lists each storey with no grouping, and IFC has no stack link. | S | stairs-part8b | |
 | Beams don't join or cut back at columns or at each other. They overlap. | M | building-elements | |
 | A strip footing is always centred under its wall: no eccentric offset. | S | levels-footings | |
 | Curtain walls get no strip footing. | S | levels-footings | |
 | Arcs in a roof outline are flattened to straight segments. | S | building-elements | |
 | Pushing a sloped roof face changes its thickness rather than moving the eave along the slope. | S | manipulation | |
-| Pushing a stair's side widens the first flight only, not the landings. | S | manipulation | |
+| Pushing a stair's side widens the first flight only, not the landings. A stair with turns widens about its line. | S | manipulation | |
 | Railings that follow a stair only change height with push and pull. | S | manipulation | |
 | Grips not done: flipping a stair and its landing grips; a wall's base offset and a beam's height in section. | S | edit-safety | |
 
@@ -154,6 +172,7 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | --- | --- | --- | --- |
 | There are no pipes, ducts, cable runs or circuits, and no `IfcDistributionSystem` or ports. | L | mep-fixtures | |
 | Sloped terrain doesn't leave holes for areas on its surface. Areas cut the ground only when the terrain is flat. | M | parts-site | |
+| The terrain's *Dug out* total leaves out footing trenches. Footings stay buried under the finished ground (their trenches are filled back, so sections draw earth against them), and nothing measures their dig and backfill yet, as a drain's or a tank's is. On hold (owner, 2026-11-22). | M | site | |
 | Changing a type between *On the floor / On a wall* and *From the ceiling* keeps the stored offset, so existing instances jump. | S | mep-fixtures | |
 | Pasting objects into a project that lacks their type drops them. | S | object-catalogue | |
 | Mounting heights in the schedule are to the underside of a wall fixture, not its centre line. | S | mep-fixtures | |
@@ -165,11 +184,19 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | There is no preview of a sweep's path while drawing it. | S | parts-site | |
 | Wall-hosted sweeps have no corner grips; they follow their wall. | S | parts-site | |
 | Objects have no host: they can't snap to a wall face and slide along it with a grip. | S | edit-safety | |
+| A generated tree's crown is shaped at its widest only: its side grips don't shape it at other heights. | M | tree-generator | |
+| A generated tree's plan symbol keeps scallops about 0.9 m round its crown at every drawing scale; it doesn't simplify for 1:500 site plans yet. | S | tree-generator | |
+| The JSON model format (`creabim-spec`) doesn't carry a generated tree's shape: a spec export and rebuild gives a simple tree. | S | tree-generator | |
+| Generated trees come in broadleaf crowns only. Palms, conifers, shrubs, indoor plants and a Planting catalogue with saved presets come later. | L | tree-generator | |
+| The project's month is set in Project information only: a sun study, or a 3D view of its own, doesn't set it. | S | tree-generator | |
+| A low-poly crown is one fused body: its plan and drawings come from its clumps, so a *Facets 1* crown still draws a rounded outline in plan and elevation. | S | tree-generator | |
+| A crown drawn in a hand-drawn style hides what is behind it with a flat card halfway into the crown: something standing inside the crown's front half draws over it. | S | tree-generator | |
 
 ## Annotation and marks
 
 | Gap | Size | Found in | Checked |
 | --- | --- | --- | --- |
+| Chinese text isn't drawn in drawings or PDF yet ([#67](https://github.com/chopinregis/CreaBIM/issues/67)). | M | issues | |
 | Annotation tools don't work in the live 3D viewport. | M | annotation, annotations | |
 | Sketch constraints are set in Properties only, and there are no tangent, angle or fixed-point constraints. | M | editing | |
 | The duplicates list in the Mark numbering dialog is the only place that lists duplicate marks. There is no model-check window. | M | marks-annotation | |
@@ -271,7 +298,7 @@ Every item of *CreaBIM brief 02: consolidated*, approved by the owner on 2026-11
 | Each element is exported as one body. Layers are described only by the material layer set, not as one solid per layer. | M | layered-assemblies | |
 | Cut elements export as meshes, not `IfcBooleanResult` (attached wall tops already use `IfcBooleanClippingResult`). | M | exchange, wall-behaviour | |
 | IFC5 (`.ifcx`) export leaves out furniture, fixtures, objects and curtain-wall openings. | M | mep-fixtures, object-catalogue, edit-mode | |
-| IFC4 export writes no grids, so the starter house round trip loses them. A shaft comes back as the holes it cuts. | S | grids-visibility, ifc-import | ✓ |
+| A shaft read back from IFC comes back as the holes it cuts. | S | grids-visibility, ifc-import | |
 | Door hand and swing are exported but not read back on import. | S | wall-behaviour | ✓ |
 | The import report shows the element list in a small font, has no filter, and clicking a line doesn't select the element. | S | ifc-import | |
 | A typed door or window's per-instance frame override is lost on export. | S | types-curtainwalls | |
@@ -298,7 +325,7 @@ From the open JSON import (#44). [`docs/json-format.md`](json-format.md) keeps t
 | Gap | Size | Found in | Checked |
 | --- | --- | --- | --- |
 | No DXF or DWG export, including dimensions and annotations. | L | annotation | |
-| DXF import skips blocks (INSERT), hatches, dimensions and splines. | M | drafting-tools | |
+| DXF import skips hatches and splines. (Blocks and dimensions are exploded into their lines since 1.2.) | M | drafting-tools | |
 | FreeCAD export gives plain solids with a BIM type, not native Arch walls, and curved faces are faceted. Only rendering colours are read from FreeCAD materials. | M | exchange, materials | |
 | SVG import turns curves into chords and reads only plain text and `tspan`. | S | drafting-tools | |
 | Blender: only the Principled BSDF's unlinked inputs are read. | S | materials | |
@@ -308,7 +335,6 @@ From the open JSON import (#44). [`docs/json-format.md`](json-format.md) keeps t
 
 | Gap | Size | Found in | Checked |
 | --- | --- | --- | --- |
-| Not yet run on Windows. The build compiles in CI but hasn't been started on a Windows machine, and WebView2 page-size handling for help pictures is untested. This blocks the first Windows release. | M | interface, help-guide | |
 | The Properties panel and the in-view bars (slab modes, the move, rotate and scale panel, the sketch tools) are still egui, restyled. The quick-help popover in Properties is an egui popup. | L | interface, ui-workflow | ✓ |
 | On Linux the panes need X11 (XWayland on Wayland), and the file picker needs xdg-desktop-portal. | M | interface, editing | |
 | The classic panels are behind: menus are text only, the outliner lists views in one group, there are no *Hide in view* items, and the guide has no pictures or links. | M | ui-visibility, levels-window, grids-visibility, help-guide | |
@@ -345,6 +371,50 @@ Gaps reported by work that is still a pull request go here until it merges, then
 ---
 
 ## Recently fixed
+
+**Found fixed in the 1.2.0 refresh (2026-11-26).** These were checked in the 1.2 code or its guide. Everything 1.2 adds and fixes is in [releases/1.2.0.md](releases/1.2.0.md).
+
+- Curved, circular and rectangular walls, since 1.1 (Brief 02 5.5).
+- A profile library with twelve presets, since 1.1 (5.4).
+- An image can be a reference, calibrated by two points a known distance apart (*Calibrate…*) (5.3, in part: PDF references are still a gap).
+- *Cut a well* cuts the slab over a stair, sized from its headroom, and headroom is checked (5.6, in part).
+- IFC4 export writes grids: one `IfcGrid` per grid system and set of levels, each line an `IfcGridAxis`.
+- DXF import explodes blocks and dimensions, and reads files that aren't UTF-8.
+- A grid line's bubble can be at its start, its end or both.
+- CreaBIM runs on Windows, and ships for it, since 1.0. 1.2 has a standard installer ([#53](https://github.com/chopinregis/CreaBIM/issues/53)).
+- Release basics (Brief 02 item 6): the Windows setup and portable zip, the README's limits, issue templates and CONTRIBUTING.
+
+**In the tree generator, part 4, the finishing pass (`claude/project-thread-1stlrq`, 2026-11-12;** screenshots in [evolution/tree-generator](evolution/tree-generator)**):**
+
+- One month for the whole project (*Season in 3D* in Project information). A tree follows it unless its *Own month* is on; picking a month on a tree's strip turns it on.
+- A section through a crown draws the cut in the crown's own style, heavy, with the crown beyond it light, over a wash: *Where cut* chooses Tinted, Outline or Filled.
+- Branches rebuilt as smooth swept paths: a flared, tapering trunk; main limbs curve out from inside it with no seam or stub; lesser branches leave their limb part-way along; twigs fan into each clump. The trunk no longer sticks up through the top of the crown.
+- *Low poly* crown form, one faceted body over the whole crown, with *Facets* 1 to 5 (about 24 to 200 faces, never thousands).
+- Drawings got faster: a hundred hand-drawn trees draw in 136 ms as an elevation (was 216) and 83 ms as a section (was 117).
+- Trunks in elevations draw as two clean lines up to the crown; the *Cells* plan style is now cells that share the crown out; *Skeleton* is untangled.
+
+**In the tree generator, part 3 (`claude/project-thread-1stlrq`, 2026-11-12;** screenshots in [evolution/tree-generator](evolution/tree-generator)**):**
+
+- Leaves and seasons: Evergreen, Deciduous (temperate) or Dry-season (tropical), a month strip, and leaf and autumn colours. 3D thins and turns the crown with the month; the southern hemisphere's year runs six months on.
+- 3D detail levels: Lite (about a tenth of the triangles, main limbs only), Everyday, and Presentation (finer, with twigs).
+- Nine more plan symbol styles (13 in all): Serrated, Wavy, Skeleton, Hatched rim, Cells, Wedges, Starburst, Leafy and Jagged, and a *Bold outline* switch for any of them. *Clumps* now layers its clumps as seen from above instead of drawing whole circles.
+- Three more section and elevation styles, drawn as by hand: Wavy (with the gaps between the leaves), Scalloped (billows) and Leafy, and *Limbs through the crown* for any style.
+
+**In the tree generator, part 2 (`claude/project-thread-1stlrq`, 2026-11-12;** screenshots in [evolution/tree-generator](evolution/tree-generator)**):**
+
+- Seven crown forms: Polyhedra, Fully random, Pseudo-random, Fibonacci, Geodesic, Noise and Metaballs (the clumps fused into one smooth crown). A crown can be a single clump.
+- Limbs are rebuilt: each curves up from the trunk and ends inside a clump, so none sticks out past the foliage or past a side pulled in off a wall.
+- The trunk and limbs are solid (closed), so a section fills their cut and 3D can't see into them; *Wood* can make them hollow again. Elevations draw the trunk's outline, not its facet lines.
+- Sections and elevations can draw a crown as **Clumps** (each clump cut, rugged) or as one smooth **Outline**, as the plan reads.
+- The plan symbol can be drawn as **Clumps** (the outline with each clump inside it), and its trunk mark and a light canopy tint turn on and off.
+
+**In the tree generator, part 1 (`claude/project-thread-1stlrq`, 2026-11-11;** screenshots in [evolution/tree-generator](evolution/tree-generator)**):**
+
+- A tree can be grown from a shape: crown width and depth, clear trunk, trunk, crown outline (Rounded, Spreading, Upright, Conical, Vase), clumps, clump size, irregularity, openness, limbs and a seed. Properties has *Start from* presets (Shade tree, Umbrella, Columnar, Conical, Vase).
+- Its plan symbol is its crown's real outline from above, as scallops, one line or scallops with the main limbs, plus the trunk.
+- Eight side grips pull one side of its crown in, off a wall, while the trunk stays; grips at its top and the crown's underside set its height and clear trunk. They work in plan, sections and 3D.
+- Grown trees are cached by shape and seed: a scene rebuild after an unrelated edit grows none of them (100 trees: about 7.5 ms).
+- Plants in sections and elevations are drawn as their crown's outline, not the facets of their 3D form.
 
 **In Brief 02, Phase 4, item 4, take-off (`claude/project-thread-2a2eta`, 2026-11-05;** screenshots in [evolution/brief02-phase4](evolution/brief02-phase4)**):**
 

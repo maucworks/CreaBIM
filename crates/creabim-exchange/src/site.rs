@@ -126,7 +126,9 @@ pub fn sync_site(
         }
         existing.push(e);
         for l in s.layers() {
-            styles.entry(l.layer.clone()).or_insert_with(|| l.style.clone());
+            styles
+                .entry(l.layer.clone())
+                .or_insert_with(|| l.style.clone());
         }
         if matches!(s, SiteFeature::File(_)) {
             stamp = Some(src.stamp);
@@ -144,9 +146,10 @@ pub fn sync_site(
             // their 3D ingest is its own reader later on. Name them so
             // nobody wonders where they went.
             if layer.name.starts_with("bag3d") {
-                report
-                    .notes
-                    .push(format!("{}: BAG3D 3D masses are not loaded yet; their footprint layers draw in plan.", layer.name));
+                report.notes.push(format!(
+                    "{}: BAG3D 3D masses are not loaded yet; their footprint layers draw in plan.",
+                    layer.name
+                ));
             }
             continue;
         }
@@ -201,7 +204,10 @@ pub fn sync_site(
     if stamp != Some(new_stamp) {
         // the file changed (or merges leftovers): every continuing
         // layer counts as updated
-        report.updated = layers.iter().filter(|l| styles.contains_key(&l.layer)).count();
+        report.updated = layers
+            .iter()
+            .filter(|l| styles.contains_key(&l.layer))
+            .count();
     }
     let mut el = Element::new(
         format!("Site {}", file_stem(path)),
@@ -451,10 +457,7 @@ mod tests {
             ElementKind::SiteFeature(s) => {
                 assert_eq!(s.layers().len(), 1);
                 assert_eq!(s.layers()[0].style.line, Some(Rgb([0.9, 0.1, 0.1])));
-                assert_eq!(
-                    s.layers()[0].style.pattern,
-                    Some(LinePattern::Dashed)
-                );
+                assert_eq!(s.layers()[0].style.pattern, Some(LinePattern::Dashed));
             }
             _ => unreachable!(),
         }
@@ -484,7 +487,8 @@ mod tests {
             object: "wijk".into(),
             stamp: 7,
         });
-        doc.commit(Transaction::new("old link").insert(first)).unwrap();
+        doc.commit(Transaction::new("old link").insert(first))
+            .unwrap();
         let (tx, _) = sync_site(doc.model(), &path, &g).unwrap();
         doc.commit(tx).unwrap();
         let els: Vec<_> = doc
@@ -498,10 +502,7 @@ mod tests {
                 assert!(matches!(s, SiteFeature::File(_)));
                 assert_eq!(s.layers().len(), 1);
                 // the old layer's style survived the merge
-                assert_eq!(
-                    s.layers()[0].style.fill,
-                    Some(Rgb([0.1, 0.2, 0.3]))
-                );
+                assert_eq!(s.layers()[0].style.fill, Some(Rgb([0.1, 0.2, 0.3])));
                 assert_eq!(s.layers()[0].features.len(), 1);
             }
             _ => unreachable!(),

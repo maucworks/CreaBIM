@@ -535,7 +535,7 @@ fn materialize(
             o.height,
             false,
             false,
-            OpeningFrame::default(),
+            OpeningFrame::for_kind(OpeningKind::Hole),
             o.name,
             o.mark,
             "opening",
@@ -554,19 +554,17 @@ fn materialize(
             d.height.unwrap_or(2.1),
             d.flip_hand.unwrap_or(false),
             d.flip_facing.unwrap_or(false),
-            OpeningFrame::default(),
+            OpeningFrame::for_kind(OpeningKind::Door),
             d.name,
             d.mark,
             "door",
         );
     }
     if let Some(w) = op.window {
-        let frame = OpeningFrame {
-            width: w.frame_width.unwrap_or(0.06),
-            depth: w.frame_depth.unwrap_or(0.1),
-            panes_across: w.panes_across.unwrap_or(1),
-            panes_up: w.panes_up.unwrap_or(1),
-        };
+        let mut frame = OpeningFrame::for_kind(OpeningKind::Window)
+            .with_panes(w.panes_across.unwrap_or(1), w.panes_up.unwrap_or(1));
+        frame.width = w.frame_width.unwrap_or(0.06);
+        frame.depth = w.frame_depth.unwrap_or(0.1);
         return materialize_opening(
             model,
             key,
@@ -621,6 +619,7 @@ fn materialize_mesh(key: &str, m: MeshOp) -> Result<(String, Element), String> {
             .map(|p| DVec3::new(p[0], p[1], p[2]))
             .collect(),
         faces: m.faces,
+        edges: Vec::new(),
     };
     mesh.validate().map_err(|e| format!("op {key:?}: {e}"))?;
     let element = Element::new(
@@ -716,6 +715,9 @@ fn materialize_opening(
             frame: frame.fitted(width, height, wall.thickness),
             flip_hand,
             flip_facing,
+            roof_at: None,
+            roof_build: Default::default(),
+            arrangement: None,
         }),
     );
     element.mark = mark;
@@ -974,7 +976,7 @@ mod tests {
         match &doc.model().get(win.1).unwrap().kind {
             ElementKind::Opening(o) => {
                 assert_eq!(o.sill, 0.9);
-                assert_eq!((o.frame.panes_across, o.width), (3, 1.2));
+                assert_eq!((o.frame.grid.panes()[0], o.width), (3, 1.2));
             }
             _ => panic!("not an opening"),
         }
