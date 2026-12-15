@@ -1521,6 +1521,7 @@ impl CreaBimApp {
             };
             let mut opts =
                 creabim_ifc::ExportOptions::for_model(self.doc.model(), &stem(&self.path));
+            opts.timestamp = creabim_core::project::now_iso();
             opts.body = body;
             let r = std::fs::write(&out, creabim_ifc::export_ifc4(self.doc.model(), &opts));
             self.report(r, format!("Exported {out}"));

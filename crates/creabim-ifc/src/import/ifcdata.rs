@@ -29,7 +29,15 @@ pub struct Kept {
 
 /// Read every property set and classification reference given to an
 /// object of `model` (by the GlobalId it was read with).
+// kept for callers on other branches; the import uses read_in
+#[allow(dead_code)]
 pub fn read(file: &StepFile, model: &Model) -> (IfcData, Kept) {
+    read_in(file, model, super::measure::Scales::ONE)
+}
+
+/// [`read`], a length, area or volume value converted from the file's
+/// units (`scales`) into metres, as the rest of the export writes (#169).
+pub fn read_in(file: &StepFile, model: &Model, scales: super::measure::Scales) -> (IfcData, Kept) {
     let wanted: HashSet<String> = model.iter().map(|e| e.id.ifc_guid()).collect();
     let mut data = IfcData::default();
     let mut kept = Kept::default();
@@ -57,7 +65,7 @@ pub fn read(file: &StepFile, model: &Model) -> (IfcData, Kept) {
                 kept.sets_in_file += sets.len() * e.arg(4).refs().count();
                 let sets: Vec<Pset> = sets
                     .into_iter()
-                    .filter_map(|s| pset(file, s, &mut kept))
+                    .filter_map(|s| pset(file, s, &mut kept, &scales))
                     .collect();
                 if sets.is_empty() {
                     continue;
@@ -106,7 +114,7 @@ pub fn read(file: &StepFile, model: &Model) -> (IfcData, Kept) {
                 };
                 let sets: Vec<Pset> = sets
                     .into_iter()
-                    .filter_map(|s| pset(file, s, &mut kept))
+                    .filter_map(|s| pset(file, s, &mut kept, &scales))
                     .collect();
                 for s in sets {
                     kept.sets += 1;
@@ -122,7 +130,12 @@ pub fn read(file: &StepFile, model: &Model) -> (IfcData, Kept) {
 }
 
 /// IfcPropertySet: GlobalId, OwnerHistory, Name, Description, HasProperties.
-fn pset(file: &StepFile, s: &Entity, kept: &mut Kept) -> Option<Pset> {
+fn pset(
+    file: &StepFile,
+    s: &Entity,
+    kept: &mut Kept,
+    scales: &super::measure::Scales,
+) -> Option<Pset> {
     let name = s.arg(2).as_str()?.to_string();
     if name.starts_with("CreaBIM_") {
         return None;
@@ -134,7 +147,7 @@ fn pset(file: &StepFile, s: &Entity, kept: &mut Kept) -> Option<Pset> {
             // Name, Description, NominalValue, Unit
             "IFCPROPERTYSINGLEVALUE" => props.push(Prop {
                 name: pname,
-                value: step_text(p.arg(2)),
+                value: step_text(&super::measure::value(p.arg(2), scales)),
                 kind: String::new(),
             }),
             // Name, Description, EnumerationValues, EnumerationReference
@@ -150,6 +163,11 @@ fn pset(file: &StepFile, s: &Entity, kept: &mut Kept) -> Option<Pset> {
         name,
         description: s.arg(3).as_str().map(str::to_string),
         props,
+        guid: s
+            .arg(0)
+            .as_str()
+            .filter(|g| g.len() == 22)
+            .map(str::to_string),
     })
 }
 

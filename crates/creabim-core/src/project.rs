@@ -405,6 +405,38 @@ pub fn today() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// The moment `secs` seconds after 1970-01-01 00:00 UTC, as an ISO 8601
+/// date and time in UTC ("2026-12-08T14:03:11Z").
+pub fn iso_moment(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let s = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        s / 3600,
+        s / 60 % 60,
+        s % 60
+    )
+}
+
+/// Now, as [`iso_moment`] writes it: when a file is saved, for its header
+/// (CreaBIM #170).
+pub fn now_iso() -> String {
+    iso_moment(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    )
+}
+
 /// The fields a note can carry, with what each fills in.
 pub const NOTE_FIELDS: [(&str, &str); 9] = [
     ("project", "The project's name"),
@@ -586,6 +618,15 @@ pub fn set_project(model: &crate::Model, info: ProjectInfo) -> crate::Transactio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_moment_is_written_as_iso_8601_in_utc() {
+        assert_eq!(iso_moment(0), "1970-01-01T00:00:00Z");
+        // 2024-02-29 23:59:59, a leap day
+        assert_eq!(iso_moment(1_709_251_199), "2024-02-29T23:59:59Z");
+        assert_eq!(iso_moment(1_709_251_200), "2024-03-01T00:00:00Z");
+        assert_eq!(&now_iso()[..10], today());
+    }
 
     #[test]
     fn only_filled_fields_reach_the_title_blocks() {

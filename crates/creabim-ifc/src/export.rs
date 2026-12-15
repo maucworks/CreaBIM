@@ -120,8 +120,10 @@ impl Ctx {
             .map_or_else(|| "$".into(), |m| string(m))
     }
 
+    /// A GlobalId for a record of CreaBIM's own, made the same on every
+    /// save before the file is written (CreaBIM #173).
     fn guid(&self) -> String {
-        string(&ElementId::new().ifc_guid())
+        self.w.new_guid()
     }
 
     fn dir(&mut self, d: DVec3) -> Ref {
@@ -409,12 +411,8 @@ pub fn export_ifc4_with(
         phases: creabim_core::phases::list(model).to_vec(),
     };
 
-    let units = [
-        c.w.add("IFCSIUNIT", "*,.LENGTHUNIT.,$,.METRE."),
-        c.w.add("IFCSIUNIT", "*,.AREAUNIT.,$,.SQUARE_METRE."),
-        c.w.add("IFCSIUNIT", "*,.VOLUMEUNIT.,$,.CUBIC_METRE."),
-        c.w.add("IFCSIUNIT", "*,.PLANEANGLEUNIT.,$,.RADIAN."),
-    ];
+    // metres and radians, or the units the file came in (#169)
+    let units = crate::export_units::write_units(&mut c.w, model.ifc_data());
     let unit_assignment = c.w.add("IFCUNITASSIGNMENT", list(units));
     // the file's project, site and building keep their GlobalIds, so what
     // it tied to them (Bonsai's sheets) finds them again
@@ -1883,7 +1881,8 @@ pub fn export_ifc4_with(
         string(concat!("CreaBIM ", env!("CARGO_PKG_VERSION"))),
         string("CreaBIM"),
     );
-    c.w.finish(&header)
+    c.w.stabilise_guids();
+    crate::export_units::in_file_units(c.w.finish(&header), model.ifc_data())
 }
 
 /// The materials written, and their surface styles.
@@ -2707,6 +2706,16 @@ fn prop_entity(c: &mut Ctx, q: &creabim_core::ifcdata::Prop) -> Ref {
     }
 }
 
+/// Bonsai's tag for a layered wall or slab it rebuilds from the element's
+/// material layer set: `EPset_Parametric` with a `DumbLayer` engine
+/// (`Bonsai.DumbLayer2`, `Bonsai.DumbLayer3`).
+fn is_bonsai_layer_tag(p: &creabim_core::ifcdata::Pset) -> bool {
+    p.name == "EPset_Parametric"
+        && p.props
+            .iter()
+            .any(|q| q.name == "Engine" && q.value.contains("DumbLayer"))
+}
+
 /// The property sets and classification references kept from the file a
 /// project was read from ([`creabim_core::ifcdata`]), written back on the
 /// objects still in it. A set is written once and given to every object
@@ -2728,6 +2737,19 @@ fn write_kept(c: &mut Ctx, model: &Model) {
         .collect();
     let written = c.w.objects_with(&wanted);
     let own = c.w.sets_on();
+    // what goes out with a layer set, and the meshes, whose kept material
+    // (a layer set among them) is written after this
+    let layered = c.w.related_to(
+        "IFCRELASSOCIATESMATERIAL",
+        4,
+        5,
+        &["IFCMATERIALLAYERSETUSAGE", "IFCMATERIALLAYERSET"],
+    );
+    let meshes: std::collections::HashSet<String> = model
+        .iter()
+        .filter(|e| matches!(e.kind, ElementKind::FreeMesh(_)))
+        .map(|e| e.id.ifc_guid())
+        .collect();
     // each distinct set with the objects it goes on, in a steady order
     let mut sets: Vec<(&Pset, Vec<Ref>)> = Vec::new();
     let mut set_at: HashMap<String, usize> = HashMap::new();
@@ -2737,6 +2759,12 @@ fn write_kept(c: &mut Ctx, model: &Model) {
             continue;
         };
         for p in &rec.psets {
+            // never a Bonsai tag CreaBIM doesn't honour: a layered element
+            // Bonsai rebuilds from its layer set, on one going out without
+            // a layer set (CreaBIM #176)
+            if is_bonsai_layer_tag(p) && !layered.contains(&obj.0) && !meshes.contains(guid) {
+                continue;
+            }
             if let Some(&(set, n)) = own.get(&(obj.0, string(&p.name))) {
                 // CreaBIM wrote a set of this name here (a common set with
                 // the phase's Status): its values stand, and the file's
@@ -2769,12 +2797,23 @@ fn write_kept(c: &mut Ctx, model: &Model) {
         }
     }
     let opt = |v: &Option<String>| v.as_deref().map_or_else(|| "$".to_string(), string);
+    // a set goes out with the GlobalId it came in with, once: a set the
+    // file shared that CreaBIM now writes twice (one object's values
+    // changed) gives the second copy an id of its own (CreaBIM #173)
+    let mut used: std::collections::HashSet<&str> = std::collections::HashSet::new();
     for (p, objs) in sets {
         let props: Vec<Ref> = p.props.iter().map(|q| prop_entity(c, q)).collect();
         if props.is_empty() {
             continue;
         }
-        let g = c.guid();
+        let g = match p
+            .guid
+            .as_deref()
+            .filter(|g| g.len() == 22 && used.insert(g))
+        {
+            Some(g) => string(g),
+            None => c.guid(),
+        };
         let set = c.w.add(
             "IFCPROPERTYSET",
             format!(
