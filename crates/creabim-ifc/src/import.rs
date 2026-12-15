@@ -13,6 +13,7 @@ use crate::classes::product_class;
 use crate::shape::{Geo, Warnings};
 use crate::step_read::{parse, Entity, StepError, StepFile, Value};
 use crate::tess::{area2, bounds, merge_coplanar, weld};
+use creabim_core::ifcdata::FileUnit;
 use creabim_core::{
     dms_to_decimal, Document, EditMesh, Element, ElementId, ElementKind, FreeMesh, GeoPlacement,
     Grid, Hatch, Level, LocationLine, Material, Model, Opening, OpeningKind, ProjectInfo, Slab,
@@ -24,6 +25,7 @@ use std::collections::{HashMap, HashSet};
 mod brep;
 pub(crate) mod ifcdata;
 pub(crate) mod kept;
+pub(crate) mod measure;
 mod members;
 mod objects;
 mod spaces;
@@ -127,6 +129,7 @@ pub fn import_ifc_with(
     }
     read_phases(&file, &mut elements);
     read_groups(&file, &mut elements);
+    read_project_names(&file, &mut elements);
     // the common properties CreaBIM keeps as its own fields: a door's or
     // window's declared ones are in its construction already; External and
     // Load-bearing, and all of a wall's, slab's, roof's, column's and
@@ -156,8 +159,17 @@ pub fn import_ifc_with(
     let mut warnings = std::mem::take(&mut imp.g.warnings);
     let mut model = build_model(elements, &mut warnings)?;
     let (warnings, details, detail_notes) = warnings.into_grouped();
-    // what CreaBIM doesn't model, kept beside it for the export
-    let (mut data, kept) = ifcdata::read(&file, &model);
+    // what CreaBIM doesn't model, kept beside it for the export, its
+    // numbers in metres as the export writes them (#169)
+    let (scales, units) = file_units(&file);
+    let (mut data, kept) = ifcdata::read_in(&file, &model, scales);
+    // the file's own units, when not CreaBIM's metres and radians, so the
+    // export writes it back in them
+    if !scales.is_one() {
+        for (kind, unit) in &units {
+            data.set_file_unit(kind, unit);
+        }
+    }
     // what the elements now hold as their own goes out from the model only
     for (guid, rec) in data.by_guid.iter_mut() {
         let rated = ElementId::from_ifc_guid(guid)
@@ -183,7 +195,7 @@ pub fn import_ifc_with(
         .iter()
         .filter_map(|g| g.ifc.as_ref().map(|i| i.guid.clone()))
         .collect();
-    let (entities, rels, structure) = kept::read(&file, &in_model, &own_groups);
+    let (entities, rels, structure) = kept::read_in(&file, &in_model, &own_groups, scales);
     data.kept = entities;
     data.rels = rels;
     for (class, key) in [
@@ -749,7 +761,6 @@ fn read_phases(f: &StepFile, elements: &mut Vec<Element>) {
 /// whose members all stayed out (a Bonsai drawing's annotations) is left
 /// out; an empty one is kept, as the file has it.
 fn read_groups(f: &StepFile, elements: &mut Vec<Element>) {
-    use creabim_core::groups::{GroupDef, IfcGroupSource};
     let ids = group_ids(f);
     let have: HashSet<ElementId> = elements.iter().map(|e| e.id).collect();
     let mut members: HashMap<u64, (usize, Vec<ElementId>)> = HashMap::new();
@@ -838,6 +849,67 @@ fn placed_info(info: &mut Option<ProjectInfo>) -> &mut ProjectInfo {
         name: String::new(),
         ..Default::default()
     })
+}
+
+/// Keep the names the file gives its project, site and building on the
+/// project information, where it has none yet, so they go back out as
+/// they came in rather than as the file's name, "Site" and "Building"
+/// (CreaBIM #170). A file of several buildings names each on its own
+/// Building element, so its building name is left alone.
+fn read_project_names(f: &StepFile, elements: &mut Vec<Element>) {
+    let names = |class: &str| -> Vec<String> {
+        let mut ids: Vec<u64> = f
+            .entities
+            .iter()
+            .filter(|(_, e)| e.is(class))
+            .map(|(k, _)| *k)
+            .collect();
+        ids.sort();
+        ids.iter()
+            .map(|k| {
+                f.entities[k]
+                    .arg(2)
+                    .as_str()
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            })
+            .collect()
+    };
+    let first = |v: Vec<String>| v.into_iter().next().filter(|s| !s.is_empty());
+    let project = first(names("IFCPROJECT"));
+    let site = first(names("IFCSITE"));
+    let buildings = names("IFCBUILDING");
+    let building = if buildings.len() == 1 {
+        first(buildings)
+    } else {
+        None
+    };
+    if project.is_none() && site.is_none() && building.is_none() {
+        return;
+    }
+    let fill = |p: &mut creabim_core::project::ProjectInfo| {
+        for (slot, v) in [
+            (&mut p.name, &project),
+            (&mut p.site_name, &site),
+            (&mut p.building_name, &building),
+        ] {
+            if let Some(v) = v.as_ref().filter(|_| slot.trim().is_empty()) {
+                *slot = v.clone();
+            }
+        }
+    };
+    match elements.iter_mut().find_map(|e| match &mut e.kind {
+        ElementKind::Project(p) => Some(p),
+        _ => None,
+    }) {
+        Some(p) => fill(p),
+        None => {
+            let mut info = creabim_core::project::ProjectInfo::default();
+            fill(&mut info);
+            elements.push(Element::new("Project", ElementKind::Project(info)));
+        }
+    }
 }
 
 /// Give elements the marks their IFC entities carry as their Tag (the
@@ -1747,9 +1819,12 @@ impl<'a> Importer<'a> {
         Some(id)
     }
 
-    /// The CreaBIM assembly for an IfcMaterialLayerSet of two or more
-    /// layers, made on first use: its layers with their materials,
-    /// thicknesses and functions. (A set of one layer is just a material.)
+    /// The CreaBIM assembly for an IfcMaterialLayerSet, made on first use:
+    /// its layers with their materials, thicknesses and functions. A set of
+    /// one layer is a one-layer build-up too, as a ceiling of one board
+    /// already was (ceiling editing REV01, decision 1): read as a plain
+    /// material, the slab went back out without the layer set Bonsai
+    /// rebuilds it from (CreaBIM #176).
     fn layer_set(&mut self, set: u64, usage: creabim_core::AssemblyUse) -> Option<ElementId> {
         use creabim_core::assembly::{Layer, LayerFunction, MIN_LAYER};
         if let Some(&a) = self.layer_sets.get(&set) {
@@ -1757,9 +1832,6 @@ impl<'a> Importer<'a> {
         }
         let f = self.f;
         let e = f.get(set).filter(|e| e.is("IFCMATERIALLAYERSET"))?;
-        if e.arg(0).refs().count() < 2 {
-            return None;
-        }
         let mut layers = vec![];
         for l in e.arg(0).refs().filter_map(|l| f.get(l)) {
             if !l.is("IFCMATERIALLAYER") {
@@ -2023,10 +2095,15 @@ impl<'a> Importer<'a> {
             }
         }
         let it = self.f.get(item)?;
-        if !it.is("IFCEXTRUDEDAREASOLID") {
+        let x = if it.is("IFCEXTRUDEDAREASOLID") {
+            self.g.extrusion(item, world)?
+        } else if it.is("IFCBOOLEANRESULT") {
+            // cuts straight through an extrusion are holes in its outline
+            // (an L-shaped or curved slab stays a slab, its cuts in it)
+            self.g.extrusion_with_through_cuts(item, world, 0)?.0
+        } else {
             return None;
-        }
-        let x = self.g.extrusion(item, world)?;
+        };
         let normal = x.position.z_axis.truncate();
         let v = x.position.transform_vector3(x.vector);
         if normal.cross(DVec3::Z).length() > 1e-6 || v.truncate().length() > 1e-6 * v.length() {
@@ -3075,6 +3152,68 @@ fn units(f: &StepFile, by_class: &HashMap<&str, Vec<u64>>) -> (f64, f64, Option<
         .is_none()
         .then(|| "the file declares no length unit; metres were assumed".to_string());
     (len.unwrap_or(1.0), angle.unwrap_or(1.0), note)
+}
+
+/// The size of the project's length, area, volume and angle units in
+/// metres, square metres, cubic metres and radians (a file that names no
+/// area or volume unit has them from its length unit), and each unit as
+/// the file defined it, to write the file back in them (#169).
+fn file_units(f: &StepFile) -> (measure::Scales, Vec<(&'static str, FileUnit)>) {
+    let (mut len, mut area, mut volume, mut angle) = (None, None, None, None);
+    let mut defined: Vec<(&'static str, FileUnit)> = Vec::new();
+    let mut projects: Vec<(&u64, &Entity)> = f
+        .entities
+        .iter()
+        .filter(|(_, e)| e.is("IFCPROJECT"))
+        .collect();
+    projects.sort_by_key(|(id, _)| **id);
+    let assignment = projects.first().and_then(|(_, p)| f.deref(p.arg(8)));
+    for u in assignment.map(|a| a.arg(0).as_list()).unwrap_or(&[]) {
+        let Some(e) = f.deref(u) else { continue };
+        // an SI unit's prefix counts once per dimension: a square
+        // millimetre is a millionth of a square metre
+        let si = |k: f64, n: i32| if e.is("IFCSIUNIT") { k.powi(n) } else { k };
+        let (kind, slot, power): (&'static str, &mut Option<f64>, i32) = match e.arg(1).as_enum() {
+            Some("LENGTHUNIT") => ("LENGTHUNIT", &mut len, 1),
+            Some("AREAUNIT") => ("AREAUNIT", &mut area, 2),
+            Some("VOLUMEUNIT") => ("VOLUMEUNIT", &mut volume, 3),
+            Some("PLANEANGLEUNIT") => ("PLANEANGLEUNIT", &mut angle, 1),
+            _ => continue,
+        };
+        let Some(k) = unit_factor(f, e, 0).map(|k| si(k, power)) else {
+            continue;
+        };
+        if slot.is_some() {
+            continue;
+        }
+        *slot = Some(k);
+        let unit = if e.is("IFCSIUNIT") {
+            e.arg(3).as_enum().map(|name| FileUnit {
+                factor: k,
+                name: name.to_string(),
+                prefix: e.arg(2).as_enum().map(str::to_string),
+                conversion: false,
+            })
+        } else {
+            e.arg(2).as_str().map(|name| FileUnit {
+                factor: k,
+                name: name.to_string(),
+                prefix: None,
+                conversion: true,
+            })
+        };
+        if let Some(unit) = unit {
+            defined.push((kind, unit));
+        }
+    }
+    let length = len.unwrap_or(1.0);
+    let scales = measure::Scales {
+        length,
+        area: area.unwrap_or(length * length),
+        volume: volume.unwrap_or(length * length * length),
+        angle: angle.unwrap_or(1.0),
+    };
+    (scales, defined)
 }
 
 /// The size of a unit in SI base units (metres, radians).

@@ -36,6 +36,11 @@ pub struct Pset {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub props: Vec<Prop>,
+    /// The set's GlobalId in the file it came from, written again on
+    /// export so a merge tool sees the same set (CreaBIM #173). None for
+    /// a set kept before ids were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guid: Option<String>,
 }
 
 /// A classification reference: "EF_25_10" in Uniclass 2015, say.
@@ -91,7 +96,8 @@ pub struct IfcData {
     /// The GlobalIds of the file's project, site and building
     /// (`project`, `site`, `building`), which the export writes again, so
     /// what the file tied to them (Bonsai's sheets, to the project) finds
-    /// them.
+    /// them. Also the file's own units, as `unit.LENGTHUNIT` and the like
+    /// (see [`IfcData::file_unit`]).
     pub anchors: BTreeMap<String, String>,
 }
 
@@ -130,12 +136,90 @@ pub struct KeptRel {
     pub extra: String,
 }
 
+/// One of the units a file was written in, kept so the export writes the
+/// file back in it (CreaBIM #169): a foot, a square foot, a millimetre, a
+/// degree. CreaBIM itself works in metres and radians throughout.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileUnit {
+    /// The unit in metres, square metres, cubic metres or radians.
+    pub factor: f64,
+    /// The SI unit's name (`METRE`, `SQUARE_METRE`, `RADIAN`...), or the
+    /// name of a unit defined from one (`foot`, `degree`).
+    pub name: String,
+    /// An SI prefix (`MILLI`, `CENTI`...), for an SI unit.
+    pub prefix: Option<String>,
+    /// Defined from an SI unit (IfcConversionBasedUnit), not one itself.
+    pub conversion: bool,
+}
+
+/// The kinds of unit kept: length, area, volume and plane angle, as IFC
+/// names them.
+pub const FILE_UNIT_KINDS: [&str; 4] = ["LENGTHUNIT", "AREAUNIT", "VOLUMEUNIT", "PLANEANGLEUNIT"];
+
+impl FileUnit {
+    /// As kept among the anchors: `SI|factor|prefix|name` or
+    /// `CONV|factor|name`.
+    fn to_anchor(&self) -> String {
+        if self.conversion {
+            format!("CONV|{}|{}", self.factor, self.name)
+        } else {
+            format!(
+                "SI|{}|{}|{}",
+                self.factor,
+                self.prefix.as_deref().unwrap_or(""),
+                self.name
+            )
+        }
+    }
+
+    fn from_anchor(s: &str) -> Option<FileUnit> {
+        let mut parts = s.splitn(4, '|');
+        let kind = parts.next()?;
+        let factor: f64 = parts.next()?.parse().ok()?;
+        if !(factor.is_finite() && factor > 0.0) {
+            return None;
+        }
+        match kind {
+            "CONV" => Some(FileUnit {
+                factor,
+                name: parts.collect::<Vec<_>>().join("|"),
+                prefix: None,
+                conversion: true,
+            }),
+            "SI" => {
+                let prefix = parts.next()?;
+                Some(FileUnit {
+                    factor,
+                    name: parts.next()?.to_string(),
+                    prefix: (!prefix.is_empty()).then(|| prefix.to_string()),
+                    conversion: false,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
 impl IfcData {
     pub fn is_empty(&self) -> bool {
         self.by_guid.is_empty()
             && self.kept.is_empty()
             && self.rels.is_empty()
             && self.anchors.is_empty()
+    }
+
+    /// The unit of `kind` (one of [`FILE_UNIT_KINDS`]) the file was written
+    /// in, when it was not CreaBIM's own (metres, radians).
+    pub fn file_unit(&self, kind: &str) -> Option<FileUnit> {
+        FileUnit::from_anchor(self.anchors.get(&format!("unit.{kind}"))?)
+    }
+
+    /// Keep the unit of `kind` the file was written in. Kept among the
+    /// anchors, which every CreaBIM since 1.2 saves and reads, so an older
+    /// version opens the project and ignores it.
+    pub fn set_file_unit(&mut self, kind: &str, unit: &FileUnit) {
+        self.anchors
+            .insert(format!("unit.{kind}"), unit.to_anchor());
     }
 
     /// Kept entity `id`.
@@ -356,6 +440,7 @@ mod tests {
                 psets: vec![Pset {
                     name: "Acme".into(),
                     description: None,
+                    guid: None,
                     props: vec![Prop {
                         name: "Fire".into(),
                         value: "IFCLABEL('60')".into(),
