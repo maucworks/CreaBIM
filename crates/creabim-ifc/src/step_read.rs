@@ -212,6 +212,25 @@ pub fn parse(text: &str) -> Result<StepFile, StepError> {
     }
 }
 
+/// The parameters of one record, read from what stands between its
+/// parentheses (`#5,1.,'Core'`); `None` when they don't read whole.
+pub fn parse_args(inner: &str) -> Option<Vec<Value>> {
+    let text = format!("({inner})");
+    let mut p = Parser {
+        s: text.as_bytes(),
+        i: 0,
+    };
+    let v = p.value(0).ok()?;
+    p.skip_ws();
+    if !p.eof() {
+        return None;
+    }
+    match v {
+        Value::List(l) => Some(l),
+        _ => None,
+    }
+}
+
 /// Lists nested deeper than this are rejected, so hostile input cannot
 /// overflow the stack.
 const MAX_DEPTH: usize = 64;

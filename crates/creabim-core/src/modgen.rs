@@ -641,6 +641,37 @@ mod tests {
     }
 
     #[test]
+    fn slicing_a_u_standing_up_cuts_both_arms() {
+        // the U stood on its base: its front and back are one concave face
+        // each, and the level at 2 m crosses both arms
+        let mut u = crate::csg::u_prism(1.0);
+        for v in &mut u.vertices {
+            *v = DVec3::new(v.x, -v.z, v.y);
+        }
+        let m = run(
+            &u,
+            ModifierKind::Slice {
+                heights: vec![2.0],
+                gap: 0.2,
+            },
+        );
+        // 7 m³, less the 0.2 m gap through two 1 × 1 m arms
+        assert!((m.volume() - 6.6).abs() < 1e-6, "{}", m.volume());
+        // above the gap the arms are two blocks: no face of them reaches
+        // across the notch from one arm to the other
+        for f in &m.faces {
+            let p: Vec<DVec3> = f.iter().map(|&v| m.vertices[v as usize]).collect();
+            if p.iter().any(|q| q.z < 2.1 - 1e-9) {
+                continue;
+            }
+            assert!(
+                p.iter().all(|q| q.x <= 1.0 + 1e-9) || p.iter().all(|q| q.x >= 2.0 - 1e-9),
+                "a face across the notch: {p:?}"
+            );
+        }
+    }
+
+    #[test]
     fn panels_cover_the_side_faces_evenly() {
         let m = run(
             &block(6.0, 3.0, 3.0),

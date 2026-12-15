@@ -80,8 +80,9 @@ pub fn contains(poly: &[DVec2], p: DVec2) -> bool {
 
 /// One simple polygon for an outline with holes: the outline made
 /// counter-clockwise and each hole, clockwise, joined to it by a zero-width
-/// bridge through the closest pair of corners. Triangulating it fills the
-/// outline and leaves the holes empty.
+/// bridge through the closest pair of corners it can run between inside
+/// the outline. Triangulating it fills the outline and leaves the holes
+/// empty.
 pub fn bridged(outer: &[DVec2], holes: &[Vec<DVec2>]) -> Vec<DVec2> {
     let mut out = outer.to_vec();
     if signed_area2(&out) < 0.0 {
@@ -92,16 +93,42 @@ pub fn bridged(outer: &[DVec2], holes: &[Vec<DVec2>]) -> Vec<DVec2> {
         if signed_area2(&h) > 0.0 {
             h.reverse();
         }
-        let mut best = (f64::MAX, 0, 0);
+        // the closest pair of corners whose bridge runs inside the
+        // outline, crossing no edge, from an outline corner no other
+        // bridge uses (two bridges at one corner fill the wrong wedge);
+        // else the closest pair, as before
+        let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
         for (i, a) in out.iter().enumerate() {
             for (j, b) in h.iter().enumerate() {
-                let d = a.distance_squared(*b);
-                if d < best.0 {
-                    best = (d, i, j);
-                }
+                pairs.push((a.distance_squared(*b), i, j));
             }
         }
-        let (_, i, j) = best;
+        if pairs.is_empty() {
+            continue;
+        }
+        pairs.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let rest: Vec<&Vec<DVec2>> = holes.iter().filter(|o| o.len() >= 3).collect();
+        let clear = |i: usize, j: usize| {
+            let (a, b) = (out[i], h[j]);
+            if out.iter().filter(|q| q.distance_squared(a) < 1e-18).count() > 1 {
+                return false;
+            }
+            let crosses = |ring: &[DVec2]| {
+                edges(ring, true)
+                    .iter()
+                    .any(|&(c, d)| segments_cross(a, b, c, d))
+            };
+            if crosses(&out) || crosses(&h) || rest.iter().any(|o| crosses(o)) {
+                return false;
+            }
+            let mid = (a + b) / 2.0;
+            contains(outer, mid) && !rest.iter().any(|o| contains(o, mid))
+        };
+        let (_, i, j) = pairs
+            .iter()
+            .copied()
+            .find(|&(_, i, j)| clear(i, j))
+            .unwrap_or(pairs[0]);
         let mut next = out[..=i].to_vec();
         next.extend(h[j..].iter().copied());
         next.extend(h[..=j].iter().copied());
@@ -265,5 +292,51 @@ mod hole_tests {
             .sum();
         assert!((area - 14.0).abs() < 1e-9, "{area}");
         assert!(contains(&outer, DVec2::new(1.5, 2.0)));
+    }
+
+    #[test]
+    fn holes_in_a_notched_outline_are_bridged_inside_it() {
+        // a 12 x 8 m slab with a 6 x 5 m notch in its front, and three
+        // holes, two of them nearest the same notch corner (PR #180's slab,
+        // its curved crown left out)
+        let v = |x: f64, y: f64| DVec2::new(x, y);
+        let outer = vec![
+            v(0.0, 0.0),
+            v(3.0, 0.0),
+            v(3.0, 5.0),
+            v(9.0, 5.0),
+            v(9.0, 0.0),
+            v(12.0, 0.0),
+            v(12.0, 8.0),
+            v(0.0, 8.0),
+        ];
+        let holes = vec![
+            vec![
+                v(5.2, 6.0),
+                v(7.2, 6.0),
+                v(7.2, 7.0),
+                v(6.2, 7.0),
+                v(6.2, 7.8),
+                v(5.2, 7.8),
+            ],
+            rectangle(v(10.0, 2.3), v(11.0, 3.7)),
+            rectangle(v(0.9, 2.0), v(2.1, 4.0)),
+        ];
+        let p = bridged(&outer, &holes);
+        let tris = triangulate(&p);
+        let area: f64 = tris
+            .iter()
+            .map(|t| signed_area2(&[p[t[0]], p[t[1]], p[t[2]]]).abs() / 2.0)
+            .sum();
+        assert!((area - (96.0 - 30.0 - 6.6)).abs() < 1e-9, "{area} m²");
+        // nothing filled in the notch or a hole
+        for t in &tris {
+            let c = (p[t[0]] + p[t[1]] + p[t[2]]) / 3.0;
+            assert!(contains(&outer, c), "a triangle outside, at {c}");
+            assert!(
+                !holes.iter().any(|h| contains(h, c)),
+                "a triangle in a hole, at {c}"
+            );
+        }
     }
 }

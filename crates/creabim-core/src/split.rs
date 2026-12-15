@@ -493,4 +493,47 @@ mod tests {
         vols.sort_by(f64::total_cmp);
         assert_eq!(vols, vec![6.0, 18.0]);
     }
+
+    #[test]
+    fn a_u_shaped_mass_is_cut_across_both_arms() {
+        // its top and bottom are one concave face each
+        let m = crate::FreeMesh::new(None, DVec3::ZERO, crate::csg::u_prism(1.0));
+        let e = Element::new("Mass", ElementKind::FreeMesh(m));
+        let id = e.id;
+        let mut doc = crate::Document::new();
+        doc.commit(Transaction::new("m").insert(e)).unwrap();
+        let line = Line {
+            a: DVec2::new(-5.0, 2.0),
+            b: DVec2::new(5.0, 2.0),
+        };
+        let s = split(doc.model(), &[id], line).unwrap();
+        doc.commit(s.tx).unwrap();
+        let mut vols: Vec<f64> = doc
+            .model()
+            .iter()
+            .filter_map(|e| match &e.kind {
+                ElementKind::FreeMesh(m) => Some((m.mesh.volume().abs() * 1000.0).round() / 1000.0),
+                _ => None,
+            })
+            .collect();
+        vols.sort_by(f64::total_cmp);
+        assert_eq!(vols, vec![2.0, 5.0], "the two arm ends, and the rest");
+        // the arm ends are two blocks: no face of them reaches across the
+        // notch from one arm to the other
+        for e in doc.model().iter() {
+            let ElementKind::FreeMesh(m) = &e.kind else {
+                continue;
+            };
+            if (m.mesh.volume().abs() - 2.0).abs() > 1e-6 {
+                continue;
+            }
+            for f in &m.mesh.faces {
+                let xs: Vec<f64> = f.iter().map(|&v| m.mesh.vertices[v as usize].x).collect();
+                assert!(
+                    xs.iter().all(|x| *x <= 1.0 + 1e-9) || xs.iter().all(|x| *x >= 2.0 - 1e-9),
+                    "a face across the notch: {xs:?}"
+                );
+            }
+        }
+    }
 }
