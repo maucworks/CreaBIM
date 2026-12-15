@@ -14,9 +14,234 @@ impl std::fmt::Display for Ref {
 #[derive(Default)]
 pub struct StepWriter {
     entities: Vec<String>,
+    /// The GlobalIds made up by [`StepWriter::new_guid`], unquoted, given
+    /// for good by [`StepWriter::stabilise_guids`].
+    fresh: std::cell::RefCell<std::collections::HashSet<String>>,
+}
+
+/// FNV-1a over `s`, 128 bits.
+fn fnv128(s: &str) -> u128 {
+    let mut h: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+    for b in s.bytes() {
+        h ^= u128::from(b);
+        h = h.wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
+    }
+    h
+}
+
+/// The IFC GlobalId of a record known by `key`: the same key gives the
+/// same id in every file (a version 8 UUID, hashed).
+pub fn guid_for(key: &str) -> String {
+    let mut h = fnv128(key);
+    h = (h & !(0xf << 76)) | (0x8 << 76);
+    h = (h & !(0x3 << 62)) | (0x2 << 62);
+    creabim_core::id::ifc_guid(uuid::Uuid::from_u128(h))
+}
+
+/// `arg` with each entity reference outside quotes replaced by `f` of its
+/// number.
+fn map_refs(arg: &str, mut f: impl FnMut(usize) -> String) -> String {
+    let mut out = String::with_capacity(arg.len());
+    let mut quoted = false;
+    let b = arg.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == 39 {
+            quoted = !quoted;
+        }
+        if b[i] == b'#' && !quoted {
+            let mut j = i + 1;
+            while j < b.len() && b[j].is_ascii_digit() {
+                j += 1;
+            }
+            if let Ok(n) = arg[i + 1..j].parse() {
+                out.push_str(&f(n));
+                i = j;
+                continue;
+            }
+        }
+        let ch = arg[i..].chars().next().unwrap_or(' ');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
 }
 
 impl StepWriter {
+    /// A GlobalId for a record CreaBIM writes of its own (a relationship,
+    /// a property set), quoted: random for now, and made the same on every
+    /// save of the same model by [`StepWriter::stabilise_guids`].
+    pub fn new_guid(&self) -> String {
+        let g = creabim_core::ElementId::new().ifc_guid();
+        self.fresh.borrow_mut().insert(g.clone());
+        string(&g)
+    }
+
+    /// Give each record whose GlobalId came from [`StepWriter::new_guid`]
+    /// one derived from what it is, so two saves of the same model write
+    /// the same ids and a merge tool sees only real changes (CreaBIM #173):
+    ///
+    /// - a relationship, from its class, name and what it relates: the
+    ///   GlobalIds of objects, and the content of materials and such;
+    /// - anything else (a property set), from its class and name and the
+    ///   objects it belongs to: those a record referring to it names
+    ///   (the objects a property set is defined on, the type holding it).
+    ///
+    /// Records alike in all of that are told apart by their order.
+    pub fn stabilise_guids(&mut self) {
+        use std::collections::{HashMap, HashSet};
+        let fresh = std::mem::take(self.fresh.get_mut());
+        if fresh.is_empty() {
+            return;
+        }
+        let n = self.entities.len();
+        let parsed: Vec<Option<(String, Vec<String>)>> = self
+            .entities
+            .iter()
+            .map(|e| {
+                let open = e.find('(')?;
+                let inner = e[open + 1..].strip_suffix(')')?;
+                Some((e[..open].to_string(), split_args(inner)))
+            })
+            .collect();
+        let guid_of = |i: usize| -> Option<&str> {
+            let (_, args) = parsed.get(i)?.as_ref()?;
+            let g = args.first()?.strip_prefix('\'')?.strip_suffix('\'')?;
+            (g.len() == 22).then_some(g)
+        };
+        let is_fresh = |i: usize| guid_of(i).is_some_and(|g| fresh.contains(g));
+        let stable = |i: usize| guid_of(i).filter(|g| !fresh.contains(*g));
+        // who refers to each record
+        let mut referrers: Vec<Vec<usize>> = vec![vec![]; n];
+        for (i, p) in parsed.iter().enumerate() {
+            for a in p.iter().flat_map(|(_, args)| args) {
+                for r in refs_in(a) {
+                    if (1..=n).contains(&r) && !referrers[r - 1].contains(&i) {
+                        referrers[r - 1].push(i);
+                    }
+                }
+            }
+        }
+        // what a record stands for, record numbers left out
+        fn ident(
+            i: usize,
+            parsed: &[Option<(String, Vec<String>)>],
+            stable: &dyn Fn(usize) -> Option<String>,
+            fresh_key: &dyn Fn(usize) -> Option<String>,
+            memo: &mut HashMap<usize, String>,
+        ) -> String {
+            if let Some(s) = memo.get(&i) {
+                return s.clone();
+            }
+            let Some(Some((class, args))) = parsed.get(i) else {
+                return "?".into();
+            };
+            // a cycle, should one ever be written, ends at the class
+            memo.insert(i, class.clone());
+            let s = if let Some(g) = stable(i) {
+                format!("G{g}")
+            } else if let Some(k) = fresh_key(i) {
+                k
+            } else {
+                let mut text = class.clone();
+                for a in args {
+                    let a = map_refs(a, |r| {
+                        format!(
+                            "{{{}}}",
+                            ident(r.wrapping_sub(1), parsed, stable, fresh_key, memo)
+                        )
+                    });
+                    text.push(',');
+                    text.push_str(&a);
+                }
+                format!("H{:032x}", fnv128(&text))
+            };
+            memo.insert(i, s.clone());
+            s
+        }
+        let stable_s = |i: usize| stable(i).map(str::to_string);
+        // a record that isn't a relationship: its class, name and owners
+        let owned_key = |i: usize| -> Option<String> {
+            let (class, args) = parsed[i].as_ref()?;
+            if class.starts_with("IFCREL") {
+                return None;
+            }
+            let mut owners: Vec<String> = vec![];
+            for &j in &referrers[i] {
+                if let Some(g) = stable(j) {
+                    owners.push(g.to_string());
+                    continue;
+                }
+                for a in parsed[j].iter().flat_map(|(_, a)| a) {
+                    for r in refs_in(a) {
+                        if let Some(g) = r.checked_sub(1).filter(|&r| r != i).and_then(stable) {
+                            owners.push(g.to_string());
+                        }
+                    }
+                }
+            }
+            owners.sort();
+            owners.dedup();
+            Some(format!(
+                "{class}|{}|{}",
+                args.get(2).map_or("", |s| s),
+                owners.join(",")
+            ))
+        };
+        let owned_or_none = |i: usize| if is_fresh(i) { owned_key(i) } else { None };
+        let mut memo = HashMap::new();
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        let mut given: Vec<(usize, String)> = vec![];
+        for i in (0..n).filter(|&i| is_fresh(i)) {
+            let Some((class, args)) = parsed[i].as_ref() else {
+                continue;
+            };
+            let key = match owned_key(i) {
+                Some(k) => k,
+                None => {
+                    let mut k = format!("{class}|{}", args.get(2).map_or("", |s| s));
+                    for a in args.iter().skip(4) {
+                        let a = map_refs(a, |r| {
+                            format!(
+                                "{{{}}}",
+                                ident(
+                                    r.wrapping_sub(1),
+                                    &parsed,
+                                    &stable_s,
+                                    &owned_or_none,
+                                    &mut memo
+                                )
+                            )
+                        });
+                        k.push('|');
+                        k.push_str(&a);
+                    }
+                    k
+                }
+            };
+            let count = seen.entry(key.clone()).or_insert(0);
+            *count += 1;
+            let key = if *count > 1 {
+                format!("{key}~{count}")
+            } else {
+                key
+            };
+            given.push((i, guid_for(&key)));
+        }
+        let taken: HashSet<String> = (0..n)
+            .filter_map(|i| stable(i).map(str::to_string))
+            .collect();
+        for (i, g) in given {
+            if taken.contains(&g) {
+                continue;
+            }
+            let (class, args) = parsed[i].as_ref().expect("parsed above");
+            let mut args = args.clone();
+            args[0] = string(&g);
+            self.entities[i] = format!("{class}({})", args.join(","));
+        }
+    }
+
     /// Add an entity, e.g. `add("IFCCARTESIANPOINT", "((0.,0.,0.))")`.
     pub fn add(&mut self, name: &str, args: impl AsRef<str>) -> Ref {
         self.entities.push(format!("{}({})", name, args.as_ref()));
@@ -169,6 +394,36 @@ impl StepWriter {
             };
             let args = args.strip_suffix(')').unwrap_or(args);
             if let Some(a) = split_args(args).get(arg) {
+                out.extend(refs_in(a));
+            }
+        }
+        out
+    }
+
+    /// The entities that `class` records relate in argument `related` to a
+    /// record of one of the classes `to`, in argument `relating`: the
+    /// objects given a material layer set, say.
+    pub fn related_to(
+        &self,
+        class: &str,
+        related: usize,
+        relating: usize,
+        to: &[&str],
+    ) -> std::collections::HashSet<usize> {
+        let mut out = std::collections::HashSet::new();
+        let head = format!("{class}(");
+        for e in &self.entities {
+            let Some(args) = e.strip_prefix(&head) else {
+                continue;
+            };
+            let args = split_args(args.strip_suffix(')').unwrap_or(args));
+            let (Some(a), Some(b)) = (args.get(related), args.get(relating)) else {
+                continue;
+            };
+            if refs_in(b)
+                .into_iter()
+                .any(|r| to.contains(&self.class_of(Ref(r))))
+            {
                 out.extend(refs_in(a));
             }
         }

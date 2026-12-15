@@ -96,6 +96,8 @@ struct Keeper<'a> {
     seen: HashSet<u64>,
     /// Kept content nothing kept refers to, written for its own sake.
     roots: Vec<u64>,
+    /// The file's units, its numbers kept in metres (#169).
+    scales: super::measure::Scales,
 }
 
 impl Keeper<'_> {
@@ -147,8 +149,9 @@ impl Keeper<'_> {
             return false;
         };
         let mut args: Vec<String> = Vec::with_capacity(e.args.len());
-        for a in &e.args {
-            args.push(self.text(a));
+        for (i, a) in e.args.iter().enumerate() {
+            let a = super::measure::arg(&e.class, i, a, &self.scales);
+            args.push(self.text(&a));
         }
         pad_to_ifc4(&e.class, &mut args, self.two_x3);
         let guid = (!is_content(&e.class))
@@ -216,10 +219,23 @@ fn pad_to_ifc4(class: &str, args: &mut Vec<String>, two_x3: bool) {
 /// Keep the file's relationships that touch the model or a kept object,
 /// with the objects and content they need. `model` holds the GlobalIds of
 /// the model's elements, `groups` those of the groups it keeps itself.
+// kept for callers on other branches; the import uses read_in
+#[allow(dead_code)]
 pub fn read(
     file: &StepFile,
     model: &HashSet<String>,
     groups: &HashSet<String>,
+) -> (Vec<KeptEntity>, Vec<KeptRel>, Counts) {
+    read_in(file, model, groups, super::measure::Scales::ONE)
+}
+
+/// [`read`], the numbers of what is kept converted from the file's units
+/// (`scales`) into metres, as the rest of the export writes (#169).
+pub fn read_in(
+    file: &StepFile,
+    model: &HashSet<String>,
+    groups: &HashSet<String>,
+    scales: super::measure::Scales,
 ) -> (Vec<KeptEntity>, Vec<KeptRel>, Counts) {
     let schema = file
         .schemas
@@ -234,6 +250,7 @@ pub fn read(
         kept: BTreeMap::new(),
         seen: HashSet::new(),
         roots: Vec::new(),
+        scales,
     };
     let mut ids: Vec<u64> = file.entities.keys().copied().collect();
     ids.sort_unstable();
