@@ -226,16 +226,29 @@ fn check_ifcopenshell_fixture(name: &str, schema: &str) {
         w.end
     );
     assert_eq!(m.level(w.level).unwrap().elevation, 0.0);
-    // a layer set is named for the set; its hatch is guessed from the name
+    // a layer set of one layer is a one-layer assembly named for the set
+    // (CreaBIM #176); its layer's material's hatch is guessed from its name
     let mat = |id: Option<creabim_core::ElementId>| id.and_then(|id| m.get(id));
+    let (set, _) =
+        creabim_core::assembly_of(m, we).unwrap_or_else(|| panic!("{name}: no assembly"));
+    assert_eq!(set.name, "Brick wall", "{name}");
     let brick = mat(w.material).unwrap();
-    assert_eq!(brick.name, "Brick wall", "{name}");
+    assert_eq!(brick.name, "Brick", "{name}");
     assert!(
         matches!(&brick.kind, ElementKind::Material(x) if x.hatch == creabim_core::Hatch::Brick)
     );
-    // wall B, turned 90° on the upper storey, takes its material from its type
+    // wall B, turned 90° on the upper storey, takes its build-up from its
+    // type, whose one-layer set is an assembly too
     let (_, b) = walls.iter().find(|(e, _)| e.name == "Wall B").unwrap();
-    assert_eq!(mat(b.material).unwrap().name, "Concrete wall", "{name}");
+    let ty = m
+        .iter()
+        .find_map(|e| match &e.kind {
+            ElementKind::ElementType(t) if e.name == "Concrete 250" => Some(t),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{name}: no type Concrete 250"));
+    assert_eq!(mat(ty.assembly()).unwrap().name, "Concrete wall", "{name}");
+    assert_eq!(mat(ty.material()).unwrap().name, "Concrete", "{name}");
     assert!((b.thickness - 0.25).abs() < 1e-6 && (b.height - 2.8).abs() < 1e-6);
     assert!(
         b.start.distance(glam::DVec2::new(0.875, 2.0)) < 1e-3,

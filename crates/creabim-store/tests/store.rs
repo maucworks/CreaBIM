@@ -444,6 +444,8 @@ fn ifc_data_kept_beside_the_model_survives_save_open_and_store_saves() {
         psets: vec![Pset {
             name: "Acme_Wall".into(),
             description: None,
+            // kept through the store, as the file named it (CreaBIM #173)
+            guid: Some("3K4yPj_vPFTBk6UiWESL3c".into()),
             props: vec![Prop {
                 name: "Fire".into(),
                 value: "IFCLABEL('REI 60')".into(),
